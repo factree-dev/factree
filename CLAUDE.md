@@ -11,7 +11,7 @@ Specs are local and ignored by git: never commit one. Searches may skip them, so
 
 ## Architecture rules (reviewers check these)
 
-- One responsibility per file; README.md "Layout" says where things live. Keep it current.
+- One responsibility per file; README.md "Layout" says where things live, and docs/guide.md how the app behaves. Keep both current.
 - The event log is the only source of state. The DB is append-only; views are pure folds in `src/shared/`
   (no I/O, no clock), shared by server and UI. New screen state means a new event or a new fold, never a
   mutable table.
