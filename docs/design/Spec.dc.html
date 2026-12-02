@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spec — read and analyse</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0F0C}
+a{color:#C8F04A;text-decoration:none}a:hover{color:#E2FF8A}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #0E0F0C; color: #EDEEE8; font-family: Inter, sans-serif">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px 32px; border-bottom: 1px solid #2A2D2E">
+    <div style="display: flex; align-items: center; gap: 10px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C8F04A" stroke-width="2" aria-hidden="true"><path d="M3 12h18M7 6v12M17 6v12"/></svg>factree</div>
+    <nav aria-label="Stages" style="display: flex; flex-wrap: wrap; gap: 4px; margin-left: 24px; font-size: 14px">
+      <a href="Main.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">The line</a>
+      <a href="Spec.dc.html" style="padding: 10px 14px; border-radius: 8px; background: #1F2220; color: #EDEEE8">1 Spec</a>
+      <a href="Build.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">2 Build</a>
+      <a href="Verify.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">3 Verify</a>
+      <a href="Review.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">4 Review</a>
+      <a href="Monitor.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">5 Monitor</a>
+    </nav>
+    <div style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9A9E98">INV-42 · Team invites with expiring links</div>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 0">
+    <aside style="flex: 1 1 220px; max-width: 260px; padding: 24px; border-right: 1px solid #2A2D2E; box-sizing: border-box">
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9A9E98; letter-spacing: 0.08em">OUTLINE</div>
+      <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 2px; font-size: 14px">
+        <span style="padding: 8px 10px; color: #B8BCB5">Why</span>
+        <span style="padding: 8px 10px; color: #B8BCB5">Requirements · 4</span>
+        <span style="padding: 8px 10px; border-radius: 8px; background: #1F2220">Scenarios · 7</span>
+        <span style="padding: 8px 10px; color: #B8BCB5">Out of scope</span>
+        <span style="padding: 8px 10px; color: #B8BCB5">Open questions · 2</span>
+      </div>
+      <div style="margin-top: 28px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9A9E98; letter-spacing: 0.08em">VIEW AS</div>
+      <div style="margin-top: 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; font-size: 12px">
+        <button style="padding: 10px 0; border-radius: 8px; border: 0; background: #C8F04A; color: #0E0F0C; font-weight: 600; font-family: Inter, sans-serif">Story</button>
+        <button style="padding: 10px 0; border-radius: 8px; border: 1px solid #2A2D2E; background: transparent; color: #B8BCB5; font-family: Inter, sans-serif">Flow</button>
+        <button style="padding: 10px 0; border-radius: 8px; border: 1px solid #2A2D2E; background: transparent; color: #B8BCB5; font-family: Inter, sans-serif">Raw</button>
+      </div>
+      <p style="margin: 14px 0 0; font-size: 12px; line-height: 1.5; color: #9A9E98">Same OpenSpec file underneath. Story for humans, Flow for analysis, Raw for agents.</p>
+    </aside>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; box-sizing: border-box">
+      <div style="max-width: 760px">
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C8F04A">REQUIREMENT · Invites expire</div>
+        <h1 style="margin: 8px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 36px; line-height: 1.15; letter-spacing: -0.01em">An invite link works for 72 hours, once, for the person it was sent to.</h1>
+        <p style="margin: 14px 0 0; font-size: 16px; line-height: 1.65; color: #B8BCB5">Admins invite teammates by email. Today links never die, so old emails grant access months later. We want links that are short-lived, single-use and revocable.</p>
+
+        <div style="margin-top: 28px; display: flex; flex-direction: column; gap: 12px">
+          <sc-for list="{{scenarios}}" as="s" hint-placeholder-count="3">
+            <article style="background: #17191A; border: 1px solid #2A2D2E; border-radius: 14px; padding: 18px 20px">
+              <div style="display: flex; align-items: center; gap: 10px">
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9A9E98">{{s.id}}</span>
+                <span style="font-weight: 600; font-size: 16px">{{s.name}}</span>
+                <span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 4px 8px; border-radius: 99px; background: {{s.tagBg}}; color: {{s.tagFg}}">{{s.tag}}</span>
+              </div>
+              <div style="margin-top: 12px; display: grid; grid-template-columns: 64px minmax(0, 1fr); row-gap: 6px; font-size: 15px; line-height: 1.5">
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9A9E98; padding-top: 3px">GIVEN</span><span>{{s.g}}</span>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9A9E98; padding-top: 3px">WHEN</span><span>{{s.w}}</span>
+                <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9A9E98; padding-top: 3px">THEN</span><span>{{s.t}}</span>
+              </div>
+              <sc-if value="{{s.lint}}" hint-placeholder-val="{{ false }}">
+                <div style="margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #2A2111; color: #FFCF85; font-size: 13px">{{s.lintText}}</div>
+              </sc-if>
+            </article>
+          </sc-for>
+        </div>
+      </div>
+    </main>
+
+    <aside style="flex: 1 1 340px; max-width: 400px; padding: 24px; border-left: 1px solid #2A2D2E; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+      <div style="background: #17191A; border: 1px solid #2A2D2E; border-radius: 14px; padding: 18px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline">
+          <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9A9E98; letter-spacing: 0.08em">BUILD-READY</span>
+          <span style="font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 700; color: #C8F04A">86</span>
+        </div>
+        <div style="margin-top: 10px; height: 8px; border-radius: 99px; background: #232625"><div style="width: 86%; height: 8px; border-radius: 99px; background: #C8F04A"></div></div>
+        <p style="margin: 10px 0 0; font-size: 13px; line-height: 1.5; color: #9A9E98">2 vague phrases and 1 uncovered state stand between you and Build.</p>
+      </div>
+
+      <div style="background: #17191A; border: 1px solid #2A2D2E; border-radius: 14px; padding: 18px">
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9A9E98; letter-spacing: 0.08em">STATE FLOW</div>
+        <div style="margin-top: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; font-family: 'JetBrains Mono', monospace">
+          <span style="padding: 8px 14px; border-radius: 8px; border: 1px solid #C8F04A; color: #C8F04A">Pending</span>
+          <span style="color: #9A9E98">↓ accept · expire · revoke</span>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%">
+            <span style="padding: 8px 0; text-align: center; border-radius: 8px; background: #1F2A0E; color: #C8F04A">Accepted</span>
+            <span style="padding: 8px 0; text-align: center; border-radius: 8px; background: #1F2A0E; color: #C8F04A">Expired</span>
+            <span style="padding: 8px 0; text-align: center; border-radius: 8px; border: 1px dashed #FFB547; color: #FFB547">Revoked?</span>
+          </div>
+        </div>
+        <p style="margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: #9A9E98">Drawn from the scenarios. Dashed = a state no scenario reaches yet.</p>
+      </div>
+
+      <div style="background: #17191A; border: 1px solid #2A2D2E; border-radius: 14px; padding: 18px">
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9A9E98; letter-spacing: 0.08em">COVERAGE</div>
+        <div style="margin-top: 12px; display: grid; grid-template-columns: 90px repeat(4, minmax(0, 1fr)); gap: 4px; font-size: 11px; font-family: 'JetBrains Mono', monospace; color: #9A9E98">
+          <span></span><span>happy</span><span>edge</span><span>error</span><span>abuse</span>
+          <span>Send</span><span style="height: 18px; border-radius: 4px; background: #C8F04A"></span><span style="height: 18px; border-radius: 4px; background: #C8F04A"></span><span style="height: 18px; border-radius: 4px; background: #C8F04A"></span><span style="height: 18px; border-radius: 4px; background: #2A2D2E"></span>
+          <span>Accept</span><span style="height: 18px; border-radius: 4px; background: #C8F04A"></span><span style="height: 18px; border-radius: 4px; background: #C8F04A"></span><span style="height: 18px; border-radius: 4px; background: #C8F04A"></span><span style="height: 18px; border-radius: 4px; background: #C8F04A"></span>
+          <span>Revoke</span><span style="height: 18px; border-radius: 4px; background: #FFB547"></span><span style="height: 18px; border-radius: 4px; background: #2A2D2E"></span><span style="height: 18px; border-radius: 4px; background: #2A2D2E"></span><span style="height: 18px; border-radius: 4px; background: #2A2D2E"></span>
+        </div>
+      </div>
+
+      <a href="Build.dc.html" style="display: flex; justify-content: center; align-items: center; gap: 10px; padding: 16px; border-radius: 12px; background: #C8F04A; color: #0E0F0C; font-weight: 600; font-size: 15px">Plan &amp; build <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; opacity: 0.7">⌘↵</span></a>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ok = { tag: 'clear', tagBg: '#1F2A0E', tagFg: '#C8F04A', lint: false };
+    return {
+      scenarios: [
+        { id: 'S1', name: 'Invitee accepts in time', g: 'an invite sent to maya@acme.io 10 hours ago', w: 'Maya opens the link and signs in as maya@acme.io', t: 'she joins the team and the link stops working', ...ok },
+        { id: 'S2', name: 'Link has expired', g: 'an invite sent 73 hours ago', w: 'anyone opens the link', t: 'they see "This invite expired" and a button to ask the admin for a new one', ...ok },
+        { id: 'S3', name: 'Wrong person opens the link', g: 'an invite sent to maya@acme.io', w: 'sam@acme.io opens the link', t: 'access is refused and the admin is notified soon', tag: '1 vague word', tagBg: '#2A2111', tagFg: '#FFB547', lint: true, lintText: '"soon" — how soon? An agent will guess. Try "within 1 minute" or "in the daily digest".' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

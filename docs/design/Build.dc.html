@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Build — parallel lanes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0F0C}
+a{color:#C8F04A;text-decoration:none}a:hover{color:#E2FF8A}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #0E0F0C; color: #EDEEE8; font-family: Inter, sans-serif">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px 32px; border-bottom: 1px solid #2A2D2E">
+    <div style="display: flex; align-items: center; gap: 10px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C8F04A" stroke-width="2" aria-hidden="true"><path d="M3 12h18M7 6v12M17 6v12"/></svg>factree</div>
+    <nav aria-label="Stages" style="display: flex; flex-wrap: wrap; gap: 4px; margin-left: 24px; font-size: 14px">
+      <a href="Main.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">The line</a>
+      <a href="Spec.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">1 Spec</a>
+      <a href="Build.dc.html" style="padding: 10px 14px; border-radius: 8px; background: #1F2220; color: #EDEEE8">2 Build</a>
+      <a href="Verify.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">3 Verify</a>
+      <a href="Review.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">4 Review</a>
+      <a href="Monitor.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">5 Monitor</a>
+    </nav>
+    <div style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9A9E98">INV-42 · Team invites with expiring links</div>
+  </header>
+
+  <main style="max-width: 1376px; margin: 0 auto; padding: 32px; box-sizing: border-box">
+    <div style="display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-end">
+      <div style="flex: 999 1 420px; min-width: 0">
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C8F04A; letter-spacing: 0.08em">BUILD · 6 LANES RUNNING</div>
+        <h1 style="margin: 8px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 40px; letter-spacing: -0.01em">9 of 14 tasks landed</h1>
+      </div>
+      <div style="display: flex; gap: 28px; font-family: 'JetBrains Mono', monospace">
+        <div><div style="font-size: 36px; font-weight: 600; color: #C8F04A">06:42</div><div style="font-size: 12px; color: #9A9E98">elapsed</div></div>
+        <div><div style="font-size: 36px; font-weight: 600">~4m</div><div style="font-size: 12px; color: #9A9E98">to all-green</div></div>
+        <div><div style="font-size: 36px; font-weight: 600">5.1×</div><div style="font-size: 12px; color: #9A9E98">vs serial</div></div>
+      </div>
+    </div>
+
+    <div style="margin-top: 20px; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 4px">
+      <sc-for list="{{ticks}}" as="t" hint-placeholder-count="14"><div style="height: 10px; border-radius: 3px; background: {{t.c}}"></div></sc-for>
+    </div>
+
+    <div style="margin-top: 28px; display: flex; flex-wrap: wrap; gap: 24px">
+      <section aria-label="Lanes" style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+        <sc-for list="{{lanes}}" as="l" hint-placeholder-count="6">
+          <div style="background: #17191A; border: 1px solid {{l.border}}; border-radius: 14px; padding: 14px 18px; display: grid; grid-template-columns: 36px minmax(0, 1fr) 90px; gap: 14px; align-items: center">
+            <span style="width: 36px; height: 36px; border-radius: 10px; background: #232625; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: {{l.fg}}">{{l.n}}</span>
+            <div style="min-width: 0">
+              <div style="display: flex; gap: 10px; align-items: baseline"><span style="font-weight: 600; font-size: 15px">{{l.task}}</span><span style="font-size: 12px; color: #9A9E98">{{l.scen}}</span></div>
+              <div style="margin-top: 8px; height: 6px; border-radius: 99px; background: #232625"><div style="width: {{l.pct}}; height: 6px; border-radius: 99px; background: {{l.fg}}"></div></div>
+              <div style="margin-top: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9A9E98; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{l.log}}</div>
+            </div>
+            <div style="text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 12px"><div style="color: {{l.fg}}">{{l.state}}</div><div style="color: #9A9E98; margin-top: 4px">{{l.time}}</div></div>
+          </div>
+        </sc-for>
+      </section>
+
+      <aside style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 16px">
+        <div style="background: #2A2111; border: 1px solid #5A4419; border-radius: 14px; padding: 18px">
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFCF85; letter-spacing: 0.08em">COLLISION RADAR</div>
+          <p style="margin: 10px 0 0; font-size: 14px; line-height: 1.5">Lanes <b>3</b> and <b>5</b> are both editing <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">invites/service.ts</span>. Lane 5 is paused until 3 lands.</p>
+          <div style="margin-top: 12px; display: flex; gap: 8px">
+            <button style="padding: 10px 14px; border-radius: 8px; border: 0; background: #FFB547; color: #0E0F0C; font-weight: 600; font-family: Inter, sans-serif">Let them pair</button>
+            <button style="padding: 10px 14px; border-radius: 8px; border: 1px solid #5A4419; background: transparent; color: #FFCF85; font-family: Inter, sans-serif">Keep queued</button>
+          </div>
+        </div>
+
+        <div style="background: #17191A; border: 1px solid #2A2D2E; border-radius: 14px; padding: 18px">
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9A9E98; letter-spacing: 0.08em">LANDED</div>
+          <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px">
+            <div style="display: flex; justify-content: space-between"><span>Invite token table + migration</span><span style="font-family: 'JetBrains Mono', monospace; color: #C8F04A">+84 −0</span></div>
+            <div style="display: flex; justify-content: space-between"><span>Expiry job (72h sweep)</span><span style="font-family: 'JetBrains Mono', monospace; color: #C8F04A">+61 −4</span></div>
+            <div style="display: flex; justify-content: space-between"><span>"Invite expired" page</span><span style="font-family: 'JetBrains Mono', monospace; color: #C8F04A">+120 −12</span></div>
+            <div style="color: #9A9E98">+ 6 more</div>
+          </div>
+        </div>
+
+        <div style="background: #17191A; border: 1px solid #2A2D2E; border-radius: 14px; padding: 18px">
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9A9E98; letter-spacing: 0.08em">NEXT</div>
+          <p style="margin: 10px 0 0; font-size: 14px; line-height: 1.5; color: #B8BCB5">When every lane lands, a fresh verifier starts. It has never seen the build transcripts.</p>
+          <a href="Verify.dc.html" style="margin-top: 12px; display: inline-block; font-size: 14px">Open the scoreboard →</a>
+        </div>
+
+        <div style="display: flex; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9A9E98; flex-wrap: wrap">
+          <span style="padding: 6px 10px; border: 1px solid #2A2D2E; border-radius: 6px">J/K lanes</span>
+          <span style="padding: 6px 10px; border: 1px solid #2A2D2E; border-radius: 6px">T take over</span>
+          <span style="padding: 6px 10px; border: 1px solid #2A2D2E; border-radius: 6px">+ add lane</span>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = '#C8F04A', A = '#FFB547', B = '#7CB8FF', D = '#2A2D2E';
+    const run = { fg: B, border: '#2A2D2E', state: 'running' };
+    return {
+      ticks: [L, L, L, L, L, L, L, L, L, B, B, B, A, D].map((c) => ({ c })),
+      lanes: [
+        { n: '1', task: 'Accept endpoint + single-use guard', scen: 'S1', pct: '78%', log: '› writing invites/accept.ts · 3 tests passing', time: '04:10', ...run },
+        { n: '2', task: 'Email template with expiry date', scen: 'S1 S2', pct: '64%', log: '› rendering preview for maya@acme.io', time: '03:22', ...run },
+        { n: '3', task: 'Email-match check on accept', scen: 'S3', pct: '55%', log: '› editing invites/service.ts · checkInviteeEmail()', time: '02:48', ...run },
+        { n: '4', task: 'Admin notification on mismatch', scen: 'S3', pct: '30%', log: '› waiting on spec: "soon" resolved to 1 minute', time: '01:05', ...run },
+        { n: '5', task: 'Revoke invite action', scen: 'S4', pct: '20%', log: '› paused · shares invites/service.ts with lane 3', time: '00:40', fg: A, border: '#5A4419', state: 'paused' },
+        { n: '6', task: 'Rate-limit invite sends', scen: 'S6', pct: '100%', log: '› landed in 02:51 · 7 tests', time: 'done', fg: L, border: '#2A2D2E', state: 'landed' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,120 @@
+.lane {
+  --tone: var(--blue);
+  --edge: var(--line);
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 90px;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 14px 18px;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  text-align: left;
+  transition: border-color 120ms, background 120ms;
+}
+.lane[data-tone='attention'] {
+  --tone: var(--amber);
+  --edge: var(--amber-line);
+}
+.lane[data-tone='pass'] {
+  --tone: var(--lime);
+}
+.lane[data-tone='fail'] {
+  --tone: var(--red);
+  --edge: var(--red-line);
+}
+.lane[data-tone='idle'] {
+  --tone: var(--muted);
+}
+.lane:hover {
+  background: #1a1c1d;
+}
+.lane[aria-pressed='true'] {
+  box-shadow: inset 3px 0 0 var(--tone);
+  background: #1a1c1d;
+}
+.number {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--track);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--tone);
+}
+.body {
+  min-width: 0;
+}
+.heading {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+}
+.title {
+  font-weight: 600;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.diff {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.track {
+  margin-top: 8px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--track);
+  overflow: hidden;
+}
+.fill {
+  height: 6px;
+  border-radius: 99px;
+  background: var(--tone);
+  transition: width 400ms ease-out;
+}
+/* No plan yet: show that it is moving without claiming a percentage. */
+.working {
+  width: 28%;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--tone);
+  animation: sweep 1.6s ease-in-out infinite;
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(360%);
+  }
+}
+.log {
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.side {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.state {
+  color: var(--tone);
+}
+.time {
+  color: var(--muted);
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}

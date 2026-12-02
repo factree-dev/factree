@@ -1,4 +1,4 @@
-# The checks a maintainer runs after every change (CLAUDE.md), on every pull request and push to main (spec ci R1).
+# The checks a maintainer runs before every commit (CLAUDE.md), on every pull request and push to main.
 name: checks
 
 on:
@@ -20,24 +20,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: apps/companion/package-lock.json
-      - name: Install the companion's dependencies
+      - name: Install
         run: npm ci
-        working-directory: apps/companion
       - name: Typecheck
         run: npm run typecheck
-        working-directory: apps/companion
-      - name: Companion tests
+      - name: Tests
         run: npm test
-        working-directory: apps/companion
-      - name: Build the UI
+      - name: Build
         run: npm run build
-        working-directory: apps/companion
-      - name: The built UI is committed and up to date
-        run: |
-          git diff --exit-code -- plugins/factree/ui || { echo "::error::plugins/factree/ui is out of date: run npm run build in apps/companion and commit it"; exit 1; }
-      - name: Script tests
-        run: bash tests/run.sh
       - name: A change to the plugin bumps its version
         if: github.event_name == 'pull_request'
-        run: bash tests/version-bump.sh origin/${{ github.base_ref }}
+        run: bash scripts/version-bump.sh origin/${{ github.base_ref }}

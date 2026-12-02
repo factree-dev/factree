@@ -1,0 +1,17 @@
+.app {
+  display: flex;
+  align-items: flex-start;
+  min-height: 100vh;
+}
+.content {
+  flex: 1;
+  min-width: 0;
+  /* A column as tall as the window at least, so the session dock, its last child, rests on the window's bottom edge. */
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+/* A page centres itself with auto margins, which in a column would shrink it to its content. */
+.content > main {
+  width: 100%;
+}

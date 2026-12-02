@@ -1,0 +1,5 @@
+.default {
+  align-self: center;
+  font-size: 13px;
+  color: var(--amber-soft);
+}

@@ -1,0 +1,7 @@
+.none {
+  flex: none;
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--soft);
+}

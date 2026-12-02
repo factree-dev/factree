@@ -1,0 +1,44 @@
+/* A strip 7px thick over the panel's 1px border and 3px on each side of it, lying on top of both. */
+.edge {
+  position: absolute;
+  z-index: 1;
+  touch-action: none;
+}
+/* In the sidebar's frame, which has no border: the sidebar's own is the frame's last pixel. */
+.edge[data-panel='sidebar'] {
+  top: 0;
+  bottom: 0;
+  right: -3px;
+  width: 7px;
+  cursor: col-resize;
+}
+/* In the dock, whose top border lies outside the box this is placed in. */
+.edge[data-panel='dock'] {
+  left: 0;
+  right: 0;
+  top: -4px;
+  height: 7px;
+  cursor: row-resize;
+}
+/* The line the person sees: over the border and the pixel after it. It stands in for the focus outline. */
+.edge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.edge[data-panel='sidebar']::after {
+  left: 3px;
+  width: 2px;
+}
+.edge[data-panel='dock']::after {
+  top: 3px;
+  height: 2px;
+}
+.edge:focus-visible {
+  outline: none;
+}
+.edge:hover::after,
+.edge:focus-visible::after,
+.edge[data-dragging='true']::after {
+  background: var(--lime);
+}

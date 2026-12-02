@@ -1,0 +1,7 @@
+.notice {
+  flex: none;
+  margin: 0;
+  font-size: 13px;
+  color: var(--red);
+  overflow-wrap: anywhere;
+}

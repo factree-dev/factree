@@ -1,15 +1,10 @@
 ---
 id: <capability-id>
 title: <Capability name>
-status: draft
 owner: <name>
 sources:
   - <URL, ticket id, file path, or "conversation YYYY-MM-DD">
-approved_by:
-approved_at:
 retired: []
-created: <YYYY-MM-DD>
-updated: <YYYY-MM-DD>
 ---
 # <Capability name>
 
@@ -23,7 +18,7 @@ updated: <YYYY-MM-DD>
 
 ## Observations
 <!-- Only when the capability touches existing code. Delete this section otherwise. -->
-- O1 <what the code does today> (`path/to/file.ts:LINE`)
+- O1 <what the code does today> (`path/to/file.ts`)
 
 ## Requirements
 
@@ -42,7 +37,7 @@ Source: <item from sources, a section of it, or O<n>>
 - **THEN** <specific observable outcome>
 
 <!-- Sketch: only when the user will look at the result (a page, a screen, a flow). Delete otherwise.
-     For screens or states, a flow block: one line per step, "From -> To : action [R1.S1]" (spec-flow). -->
+     For screens or states, a flow block: one line per step, "From -> To : action [R1.S1]". -->
 ## Sketch
 ```
 <what they will see>

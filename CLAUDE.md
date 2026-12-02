@@ -1,50 +1,77 @@
-# Factree
+Read docs/handoff.md before any work. The designs in docs/design/ are the UX target.
 
-A Claude Code plugin for spec-driven development:
-- `/factree:spec`: any requirement (ticket, Confluence page, task, list, conversation) → a spec grounded in the code.
-- `/factree:plan`: an approved spec → `plan.md` (scope, order, coverage, status) plus, per vertical it touches, `<vertical>/design.md` (how, from the repo's own patterns) and `<vertical>/tasks.md` (work sized for one code review each).
-- `/factree:build`: an approved plan → code, task by task test-first, in parallel by dependencies, each in a git worktree on its own task branch `factree/<work>-T<n>` (per repo), merged into the integration branch `factree/<work>`, marked done with evidence; never pushes.
-- `/factree:review`: after the build, push the task branches and open one GitHub pull request per task (via `gh`, in its repo, stacked and linked in merge order, all or none), follow each in the background, keep stacks clean after merges, and fix review comments as commits on the task's branch, or via the spec for behaviour changes; never merges, never pushes `factree/<work>`.
-- `/factree:ui`: a local page that follows specs and plans live through every stage, where the user can also make the decisions Claude waits on. Skills link to it with `scripts/link.sh`.
-- The stages hand on to each other (factory-flow): a spec or plan with nothing open is approved by the flow, then planned, built and sent for review as a pull request, stopping only for open decisions; `flow: step` in preferences brings back approval stops.
+This repo is Factree and is built with Factree. A change to behaviour starts as a spec: use the `factree:spec`
+skill (in `plugins/factree`) to create or edit `.factree/specs/<capability>/spec.md`, and run `npx factree check` on it.
+Specs are local and ignored by git: never commit one. Searches may skip them, so list them by path.
 
-## The model
+## Commands
 
-- **Requirement → spec, always.** The requirement stays where it lives and is linked from the spec's `sources`.
-- **A spec is where a requirement meets the code.** One living file per capability: Purpose, Scope, Observations, Requirements (OpenSpec format with IDs), Code, Decisions, Open questions.
-- **A plan decides how, never what.** Every reused pattern cites where the repo uses it; every new pattern needs explicit approval. Scale questions only when a lens trigger applies and the repo can't answer. Behaviour gaps go back to the spec.
-- **Tasks are sized to review capacity** (`review_budget`, default 300 changed lines), vertical slices, test-first, each proving named scenarios (`link-report#R2.S1`).
-- **One process, many kinds of code.** Vertical knowledge lives in lenses (`plugins/factree/lenses/`), chosen by `detect.sh`. Repo overrides in `<workspace>/lenses/` win over built-ins.
-- **Workspace lookup like git:** `$FACTREE_HOME`, else nearest `.factree/` up the tree (one workspace can serve several repos), else `<repo>/.factree`. Holds `specs/`, `work/`, `profiles/`, `lenses/`, `repos.md` (the repos it serves), `events.jsonl`.
+- `npm run typecheck`, `npm test`, `npm run build` must all pass before a commit.
+- `FACTREE_RUNTIME=fake npm run dev` runs a scripted lane (no model calls) for UI work.
 
-Canonical spec format: `plugins/factree/skills/spec-format/SKILL.md`.
+## Architecture rules (reviewers check these)
 
-## Layout
-
-- `.claude-plugin/marketplace.json` — makes this repo installable as a plugin marketplace
-- `plugins/factree/skills/spec/` — spec skill, template, checklist, builder check, `scripts/validate.sh`
-- `plugins/factree/skills/plan/` — plan skill, design and tasks templates, checklist, review prompt, `scripts/validate-plan.sh`
-- `plugins/factree/skills/build/` — build skill and the task subagent prompt
-- `plugins/factree/paused/verify/` — verify, paused while it's redesigned: not a skill, so no `/factree:verify` and no step in the flow. Its files wait here; `scripts/verify-record.sh` stays
-- `plugins/factree/skills/review/` — review skill (pull request, comments, loops)
-- `plugins/factree/skills/spec-format/` — the spec format (loaded by Claude, not invoked)
-- `plugins/factree/scripts/` — shared: `root.sh` (workspace lookup), `detect.sh` (stack and lenses), `event.sh` (activity log, tagged with the Claude Code session), `link.sh` (link to the running UI), `task-done.sh` (mark a built task done), `verify-record.sh` (scenario statuses from test results), `wait-decision.sh` (background wait for a companion decision), `decisions-since.sh` (companion decision lines, delivered once per session), `lessons.sh` (lessons the factory could learn), `wait-review.sh` (follow a pull request with `gh`), `repos.sh` (the workspace's repo list, and which repo holds a path), `plan-repos.sh` (each task's repo), `pr-plan.sh` (a plan's pull requests in merge order)
-- `plugins/factree/lenses/` — `README.md` (lens contract), `backend.md`, `frontend.md`, `infra.md`
-- `plugins/factree/shared/profile.md` — repo profile format and refresh rules
-- `plugins/factree/scripts/session-hook.sh` — hook for SessionStart, UserPromptSubmit, Stop, Notification, SessionEnd; writes `<workspace>/sessions/<id>.json`
-- `plugins/factree/scripts/ui.sh` + `skills/ui/` — start or stop the UI; `plugins/factree/ui/` is the BUILT UI (server.js + public/), committed so the plugin needs no install
-- `apps/companion/` — UI source: React 19 + TypeScript + Vite in `src/`, zero-dependency Node server in `server/` (spec parser, workspace reader, JSON API, server-sent events), shared types in `shared/`, Vitest tests in `test/`
-- `examples/.factree/` — the URL shortener the README and its recording show (`npm run demo`); nothing else reads it
-- `tests/fixtures/workspace/` — the workspace the tests and `npm run dev` use: the link-report spec, plans (`002-link-report` split by vertical, `001-link-report` in the old layout) and event log
-- `tests/run.sh` — all script tests; `tests/*-skill/cases.md` — manual skill test cases
-
-## Conventions
-
-- Scripts are bash plus POSIX awk only, so they run on macOS's BSD awk and Linux mawk/gawk. No jq, Python or Node. Don't use awk built-in names (RS, FS, NR…) as variables, and test array membership with `in` (a plain lookup creates the element).
-- Every change under `plugins/factree/` bumps the version in `plugin.json` and the README badge together: patch for fixes, minor for new behaviour (CI checks it).
-- Run `bash tests/run.sh` after changing any script. Rerun the relevant skill cases after changing a skill or lens.
-- The example and the test fixture's spec and plans must validate with 0 errors and 0 warnings.
-- New lenses follow the contract in `plugins/factree/lenses/README.md` exactly.
-- The UI only reads the workspace (apart from `ui.json`), except decisions made through its decision endpoint: answers, spec and plan approvals, and change requests, recorded via `event.sh` as made by the user via the companion. Conversations stay in Claude Code, and the session hook passes companion decisions to Claude on the next prompt.
-- The UI server must stay dependency-free (Node built-ins only); it is bundled into one file. After changing `apps/companion`, run `npm run typecheck && npm test && npm run build` and commit `plugins/factree/ui/`.
-- Live state comes from events (`spec.step`, `question.asked`, `question.answered`, …) logged by the skills and from session files written by the hook. If a skill changes what it does, keep its event logging in step.
+- One responsibility per file; README.md "Layout" says where things live. Keep it current.
+- The event log is the only source of state. The DB is append-only; views are pure folds in `src/shared/`
+  (no I/O, no clock), shared by server and UI. New screen state means a new event or a new fold, never a
+  mutable table.
+- `src/server/runtime/runtime.ts` is the only seam to an agent. Nothing outside `runtime/claude.ts` imports
+  the Agent SDK (the CLI only borrows its `PermissionMode` type).
+- `lanes/` knows nothing about HTTP; `http/` holds no lane logic.
+- A runtime must call `beforeEdit` before changing a file and honour the verdict; that call is how the
+  collision radar holds a lane. Lanes wait in arrival order; never let a later lane jump the line.
+- The verifier's brief is built by `verify/prompt.ts` from the spec's own text and nothing else. Never pass it
+  a lane, a diff, a transcript or a session to resume; anything it must not read goes in `offLimits`.
+- The spec format is defined once, in `plugins/factree/skills/spec-format/SKILL.md`. `specs/parse.ts` and
+  `specs/validate.ts` implement it; change the three together. Status (draft, approved, proved) is never
+  written into `spec.md`: it is derived from events.
+- The plan format (`design.md`, `tasks.md`) is defined once, in `plugins/factree/skills/plan/SKILL.md`.
+  `specs/plan.ts` implements it; change the two together. Whether a plan is ready is an event (`spec.planned`),
+  never a file.
+- A build of a plan is one build: task lanes are started only by `lanes/tasks.ts`, in the order
+  `shared/build.ts` gives, each from the work already combined. The verifier and the pull request take the combined
+  branch, never one task's.
+- The branch of a pull request is named in `ship/branch-name.ts`, by plain code; the agent of `ship/namer.ts` only reports
+  the type and the written rules, and never asks the person. Never push to `origin` without a lease on the commit that
+  was read there, or before `branch.pushing` is logged; a branch is the spec's own by its commits, not by its name.
+- Skills hold universal rules only. Nothing about this repo's own conventions goes into `plugins/factree`.
+- The factory never touches the user's checkout or tracked files: lanes work in worktrees under `.factree/`.
+  Three exceptions: a spec lane, which runs in the checkout and may write only under `.factree/specs/`; a plan lane, which runs in the checkout and may write
+  only its spec's `design.md` and `tasks.md` (`specs/planner.ts` adds to that `design.md` an answer the person
+  gave that the planner left out); and `specs/deleter.ts`, which removes `.factree/specs/<id>/` only on an explicit
+  delete by the human, and never commits.
+- Specs, designs and tasks live only in `.factree/specs/<id>/`, and no commit or pull request contains one. Code gets
+  those paths from `src/shared/home.ts` and never spells them itself.
+- A deleted spec is an event (`spec.deleted`), never a removed row: the folds drop the spec and its lanes, and
+  the same id loaded afterwards is a new spec. The list's order is each spec's latest activity, kept by the
+  fold in `shared/specs.ts`; an agent's ordinary work is not activity.
+- The UI is about specs. Home lists them; a spec has four steps (Spec, Plan, Build, Verify) under one strip that
+  says where it stands at each. A step says what triggered it and what follows. Anything waiting on a person
+  is answerable on the spec's page, in the session dock, on every step. "Lane" is a code word: on spec pages say build, task, planner, verifier, agent.
+- Nothing waits for a person unless something is open: a blocked requirement, a validation error, or a
+  question an agent asked. Do not add an approval step between stages. The one exception is a spec saved
+  by hand (one key, `B`). A proved build ends in a pull request (`ship/pull-requests.ts`), opened by itself.
+  Factree never merges: not a pull request, not a build into the person's branch, and it never pushes to that
+  branch; `lanes/landing.ts` only discards. No page offers Merge, a key `M`, or a button that runs a stage
+  again: a planner that stopped short is resumed from its session. `specs/flow.ts` is where a stage hands on
+  to the next.
+- Every agent run is shown with `src/web/components/Session.tsx`, at every stage: the whole transcript, and
+  every way to step in (answer, message, interrupt, stop, take over). It is shown only in
+  `src/web/components/SessionDock.tsx`, the dock at the bottom of the window: a page renders the dock as the
+  last child of the content column and never a `Session` of its own. The dock binds `L` and `/`, and `I`, `X`, `T`
+  come from `useSessionKeys`; a page binds none of the five. A stage adds its own buttons through
+  `actions`; it never builds its own log view. A new kind of thing an agent does becomes a runtime event, so
+  it shows up there.
+- Every input on a spec's page is in the dock: the cards for what waits (`src/web/waiting.ts` decides,
+  `components/WaitingCards.tsx` draws, once), the message box, the buttons. Above the dock a page has only Delete
+  and what moves around. `Y`, `N`, `P` and the hand-saved spec's `B` are bound by the cards, so only while the dock
+  is open. An input goes through the `attempt` that `SpecShell` hands down; a page keeps no error line of its own.
+  The dock opens by itself once per thing that waits (`dockSeen.ts`), never again for one the person closed it on.
+- UI: tokens come from `src/web/theme.css` (handoff §7), CSS Modules per component, no CSS library.
+  Lime = progress/pass, amber = needs you, red = fail, blue = running. Every action has a key.
+- Agents run shell commands unasked only because the OS sandbox confines them (`SessionRequest.shell`).
+  Never auto-allow a command that asks to leave the sandbox, and never widen `writable` beyond what a lane
+  needs to do its job.
+- Tests never call a model; use `FakeRuntime` or a stub `Runtime`.
+- The logo is `docs/logo.svg`, with the same file at `src/web/public/logo.svg`: change both together, and draw no other mark.
+- A change under `plugins/factree` bumps the version in its `plugin.json` and the README badge together (CI checks it).

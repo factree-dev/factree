@@ -1,0 +1,174 @@
+.session {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  /* Fills what the cards leave of the dock; the transcript takes what the message box and the buttons leave. */
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 12px 18px 14px;
+  background: var(--surface);
+}
+/* The transcript fills this without adding to the session's own height, so it is what gives way to the cards. */
+.window {
+  position: relative;
+  overflow: hidden;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.transcript {
+  position: absolute;
+  inset: 0;
+  list-style: none;
+  margin: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.entry {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.entry[data-kind='say'] {
+  margin: 4px 0;
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--text);
+}
+/*
+ * What the person sent: a line of terminal input. Wrapped lines start under the message, not under the sign.
+ * Inline, not flex, so it is one line in the page's text and when copied; `pre` keeps a long word beside the sign.
+ */
+.entry[data-kind='you'] {
+  padding-left: 2ch;
+  text-indent: -2ch;
+  white-space: pre;
+  color: var(--text);
+}
+.sign {
+  color: var(--lime);
+}
+.said {
+  white-space: pre-wrap;
+}
+.entry[data-kind='ask'] {
+  color: var(--amber);
+}
+.entry[data-kind='error'] {
+  color: var(--red);
+}
+.entry[data-kind='info'] {
+  color: var(--lime);
+}
+.tool {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--soft);
+}
+.tool[data-ok='false'] .line {
+  color: var(--red);
+}
+.line {
+  overflow-wrap: anywhere;
+}
+.tool summary {
+  cursor: pointer;
+}
+.tool summary::marker,
+.thought summary::marker {
+  color: var(--muted);
+}
+.io {
+  margin: 6px 0 4px 14px;
+  padding: 8px 10px;
+  max-height: 260px;
+  overflow: auto;
+  border-left: 2px solid var(--line);
+  background: #131513;
+  color: var(--soft);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.io[data-out='true'] {
+  color: var(--muted);
+}
+.thought {
+  font-size: 12px;
+  color: var(--muted);
+}
+.thought summary {
+  cursor: pointer;
+  font-style: italic;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.thought p {
+  margin: 6px 0 4px 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-style: italic;
+}
+.now {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--blue);
+}
+.now::before {
+  content: '● ';
+}
+.foot {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.actions button {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+}
+.actions button:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+.actions button:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+  cursor: default;
+}
+.key {
+  margin-left: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  opacity: 0.7;
+}
+.where {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}

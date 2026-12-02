@@ -7,7 +7,7 @@
     {
       "name": "factree",
       "source": "./plugins/factree",
-      "description": "A self-improving software factory for Claude Code: any requirement becomes a spec grounded in your code, then a plan, test-first code reviewed task by task, and a GitHub pull request, stopping only when it needs your decision. With a live companion page to follow and decide from."
+      "description": "The skills of the Factree software factory: turn any requirement into a spec grounded in your code, ready to build, prove and watch on The Line."
     }
   ]
 }

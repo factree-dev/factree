@@ -1,0 +1,35 @@
+/* Scrolls by itself, so the transcript following its tail never pushes a card away. Gives way before the session
+   does, but never to less than a card's first lines. At most 55% of the dock's room under its bar. */
+.stack {
+  flex: 0 9999 auto;
+  min-height: 96px;
+  max-height: calc((100% - var(--dock-bar-height)) * 0.55);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 18px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.stack > * {
+  flex: none;
+}
+.own {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+.own input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--amber-line);
+  background: transparent;
+  font-size: 14px;
+}
+.own input::placeholder {
+  color: var(--amber-soft);
+  opacity: 0.6;
+}
