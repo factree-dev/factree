@@ -5,7 +5,7 @@ Put this file in the repo as `docs/handoff.md` and reference it from `CLAUDE.md`
 
 ## 1. Decision
 
-Build an **open-source software factory whose differentiator is the experience**:
+Build a **source-available software factory whose differentiator is the experience**:
 "the factory you actually enjoy using". Other OSS factories (SuperPlane, Mastra Factory,
 Warp oz-for-oss, OpenHands Agent Canvas, LangChain Open SWE) are ticket → agent → PR
 pipelines with a kanban board. Factree should feel like an instrument, not a board.
