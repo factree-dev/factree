@@ -10,8 +10,8 @@ A sentence in. A proved pull request out.<br>
 Factree specs it, plans it, builds it with parallel Claude Code agents and proves every scenario. It stops only when it needs you.
 
 [![checks](https://github.com/factree-dev/factree/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/factree-dev/factree/actions/workflows/checks.yml)
-[![version](https://img.shields.io/badge/version-0.20.0-black)](plugins/factree/.claude-plugin/plugin.json)
-[![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![version](https://img.shields.io/badge/version-0.21.0-black)](plugins/factree/.claude-plugin/plugin.json)
+[![license: BSL 1.1](https://img.shields.io/badge/license-BSL%201.1-blue)](#license)
 [![GitHub stars](https://img.shields.io/github/stars/factree-dev/factree?style=flat&color=C8F04A)](https://github.com/factree-dev/factree/stargazers)
 
 **[Quick start](#quick-start)** · **[How it works](#how-it-works)** · **[Tour](#tour)** · **[FAQ](#faq)** · **[Guide](docs/guide.md)** · **[Contribute](#develop)**
@@ -151,7 +151,7 @@ No. Agents build in worktrees, specs stay in `.factree/`, and Factree never merg
 
 ## Develop
 
-Issues and pull requests are welcome. Read [CLAUDE.md](CLAUDE.md) first: it holds the architecture rules reviewers check.
+Issues are welcome. Before a pull request, open an issue: outside code needs a contributor agreement first. Read [CLAUDE.md](CLAUDE.md) first: it holds the architecture rules reviewers check.
 
 ```sh
 npm run dev          # server (restarts on change) + Vite on http://localhost:5173
@@ -224,7 +224,17 @@ Every view is a fold over the event log (`src/shared/lanes.ts`), which is what w
 
 ## License
 
-[MIT](LICENSE)
+[Business Source License 1.1](LICENSE): the source is public, and local use is free.
+
+| Use | |
+|---|---|
+| On your own computer, at work included | Free |
+| Anywhere, for a noncommercial purpose | Free |
+| Trying it out, development and testing (non-production use) | Free |
+| Commercial production use in CI, on a server or in the cloud, or as a service | Needs a commercial license: [open an issue](https://github.com/factree-dev/factree/issues) |
+
+Each version becomes MIT four years after its release. Versions up to 0.20.0 stay MIT. This table is a summary; the
+[LICENSE](LICENSE) is what counts.
 
 <div align="center"><br>
 
