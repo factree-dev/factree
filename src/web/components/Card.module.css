@@ -1,0 +1,79 @@
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 18px;
+}
+.attention {
+  composes: card;
+  background: var(--amber-wash);
+  border-color: var(--amber-line);
+}
+.label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.attention .label {
+  color: var(--amber-soft);
+}
+/* Who asks, as a sentence. */
+.heading {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--amber-soft);
+}
+.text {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--soft);
+}
+.attention .text {
+  color: var(--text);
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.actions {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.primary,
+.quiet,
+.plain {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.primary {
+  border: 0;
+  background: var(--amber);
+  color: var(--ground);
+  font-weight: 600;
+}
+.quiet {
+  border: 1px solid var(--amber-line);
+  background: transparent;
+  color: var(--amber-soft);
+}
+.plain {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+}
+.plain:hover {
+  border-color: var(--muted);
+}
+.key {
+  margin-left: 8px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  opacity: 0.7;
+}

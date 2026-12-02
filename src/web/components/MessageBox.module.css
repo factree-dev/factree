@@ -1,0 +1,35 @@
+.say {
+  flex: none;
+  display: flex;
+  gap: 8px;
+}
+.say input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--ground);
+  font-size: 14px;
+}
+.say input:focus {
+  outline: none;
+  border-color: var(--lime);
+}
+.say input:disabled {
+  opacity: 0.5;
+}
+.send {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--lime);
+  color: var(--ground);
+  font-weight: 600;
+  font-size: 14px;
+}
+.send:disabled {
+  background: var(--track);
+  color: var(--muted);
+  cursor: default;
+}

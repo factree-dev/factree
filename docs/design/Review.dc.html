@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review — attention budget</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0F0C}
+a{color:#C8F04A;text-decoration:none}a:hover{color:#E2FF8A}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #0E0F0C; color: #EDEEE8; font-family: Inter, sans-serif">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px 32px; border-bottom: 1px solid #2A2D2E">
+    <div style="display: flex; align-items: center; gap: 10px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C8F04A" stroke-width="2" aria-hidden="true"><path d="M3 12h18M7 6v12M17 6v12"/></svg>factree</div>
+    <nav aria-label="Stages" style="display: flex; flex-wrap: wrap; gap: 4px; margin-left: 24px; font-size: 14px">
+      <a href="Main.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">The line</a>
+      <a href="Spec.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">1 Spec</a>
+      <a href="Build.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">2 Build</a>
+      <a href="Verify.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">3 Verify</a>
+      <a href="Review.dc.html" style="padding: 10px 14px; border-radius: 8px; background: #1F2220; color: #EDEEE8">4 Review</a>
+      <a href="Monitor.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">5 Monitor</a>
+    </nav>
+    <div style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9A9E98">INV-42 · PR #2291 · 12/12 verified</div>
+  </header>
+
+  <div style="padding: 20px 32px; border-bottom: 1px solid #2A2D2E; display: flex; flex-wrap: wrap; gap: 24px; align-items: center">
+    <div>
+      <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9A9E98; letter-spacing: 0.08em">ATTENTION BUDGET</div>
+      <div style="margin-top: 4px; font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700">Read <span style="color: #FFB547">4</span> of 38 files · ~9 min</div>
+    </div>
+    <div style="flex: 1 1 360px; display: flex; gap: 3px; height: 14px">
+      <div style="flex: 4; background: #FFB547; border-radius: 4px"></div>
+      <div style="flex: 9; background: #7CB8FF; border-radius: 4px"></div>
+      <div style="flex: 25; background: #2A2D2E; border-radius: 4px"></div>
+    </div>
+    <div style="display: flex; gap: 16px; font-size: 13px; color: #B8BCB5">
+      <span><span style="color: #FFB547">■</span> read closely</span><span><span style="color: #7CB8FF">■</span> skim</span><span><span style="color: #6E726D">■</span> trust the board</span>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-wrap: wrap">
+    <aside style="flex: 1 1 280px; max-width: 340px; padding: 20px 16px 20px 32px; border-right: 1px solid #2A2D2E; box-sizing: border-box">
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <div style="margin-bottom: 18px">
+          <div style="display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.08em; color: {{g.c}}"><span>{{g.label}}</span><span>{{g.count}}</span></div>
+          <div style="margin-top: 8px; display: flex; flex-direction: column; gap: 2px">
+            <sc-for list="{{g.files}}" as="f" hint-placeholder-count="3">
+              <div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: {{f.bg}}; font-family: 'JetBrains Mono', monospace; font-size: 12px">
+                <span style="width: 8px; height: 8px; border-radius: 99px; background: {{g.c}}; flex: none"></span>
+                <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{f.fg}}">{{f.p}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </aside>
+
+    <main style="flex: 999 1 560px; min-width: 0; padding: 24px 32px; box-sizing: border-box">
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 14px">invites/accept.ts</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 4px 8px; border-radius: 99px; background: #2A2111; color: #FFB547">HIGH BLAST RADIUS</span>
+        <span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 4px 8px; border-radius: 99px; background: #1F2A0E; color: #C8F04A">S1 S3 S5</span>
+        <span style="margin-left: auto; font-size: 13px; color: #9A9E98">1 of 4</span>
+      </div>
+
+      <div style="margin-top: 14px; background: #17191A; border: 1px solid #2A2D2E; border-radius: 14px; padding: 16px 18px">
+        <div style="font-weight: 600; font-size: 15px">Why this needs your eyes</div>
+        <ul style="margin: 10px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.6; color: #B8BCB5">
+          <li>Creates team members: a wrong check grants access to the workspace.</li>
+          <li>Changed again after the S5 failure, so the fix is newer than most of the PR.</li>
+          <li>Reviewer model and static signals agree; 31 callers of <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px">addMember()</span>.</li>
+        </ul>
+      </div>
+
+      <div style="margin-top: 14px; border: 1px solid #2A2D2E; border-radius: 14px; overflow: hidden; font-family: 'JetBrains Mono', monospace; font-size: 13px; line-height: 1.8">
+        <div style="padding: 8px 16px; background: #17191A; color: #9A9E98; font-size: 12px">@@ acceptInvite(token, user) @@</div>
+        <div style="padding: 0 16px; color: #B8BCB5">  const invite = await invites.byToken(token)</div>
+        <div style="padding: 0 16px; background: #2A1512; color: #FF8A7C">− const ok = cache.get(token) ?? isValid(invite)</div>
+        <div style="padding: 0 16px; background: #1A230C; color: #D6F57A">+ if (invite.revokedAt) throw new InviteRevoked()</div>
+        <div style="padding: 0 16px; background: #1A230C; color: #D6F57A">+ if (invite.expiresAt &lt; now()) throw new InviteExpired()</div>
+        <div style="padding: 0 16px; background: #1A230C; color: #D6F57A">+ if (invite.email !== user.email) throw new InviteMismatch()</div>
+        <div style="padding: 0 16px; color: #B8BCB5">  await db.tx(async (t) =&gt; {</div>
+        <div style="padding: 0 16px; background: #1A230C; color: #D6F57A">+   await t.invites.markUsed(invite.id)</div>
+        <div style="padding: 0 16px; color: #B8BCB5">    await t.members.add(invite.teamId, user.id)</div>
+        <div style="padding: 0 16px 8px; color: #B8BCB5">  })</div>
+      </div>
+
+      <div style="margin-top: 14px; padding: 12px 16px; border-radius: 10px; background: #2A2111; color: #FFCF85; font-size: 14px; line-height: 1.5">Ask: is the email check case-insensitive? <span style="color: #9A9E98">Maya@acme.io vs maya@acme.io — no scenario covers it.</span></div>
+    </main>
+  </div>
+
+  <footer style="position: sticky; bottom: 0; padding: 16px 32px; border-top: 1px solid #2A2D2E; background: #0E0F0C; display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+    <span style="font-size: 14px; color: #B8BCB5">Spent 2m 40s · 3 files to go</span>
+    <div style="margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap">
+      <button style="padding: 12px 16px; border-radius: 10px; border: 1px solid #2A2D2E; background: transparent; color: #B8BCB5; font-family: Inter, sans-serif; font-size: 14px">Add scenario to spec</button>
+      <button style="padding: 12px 16px; border-radius: 10px; border: 1px solid #2A2D2E; background: transparent; color: #B8BCB5; font-family: Inter, sans-serif; font-size: 14px">Request change</button>
+      <a href="Monitor.dc.html" style="padding: 12px 18px; border-radius: 10px; background: #C8F04A; color: #0E0F0C; font-weight: 600; font-size: 14px">Looks right · next file <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; opacity: 0.7">N</span></a>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const f = (p, on) => ({ p, bg: on ? '#1F2220' : 'transparent', fg: on ? '#EDEEE8' : '#B8BCB5' });
+    return {
+      groups: [
+        { label: 'READ CLOSELY', count: '4', c: '#FFB547', files: [f('invites/accept.ts', true), f('invites/service.ts'), f('db/migrations/0142_invites.sql'), f('auth/permissions.ts')] },
+        { label: 'SKIM', count: '9', c: '#7CB8FF', files: [f('jobs/expire-invites.ts'), f('emails/invite.tsx'), f('api/routes/invites.ts'), f('+ 6 more')] },
+        { label: 'TRUST THE BOARD', count: '25', c: '#6E726D', files: [f('tests/invites/*.spec.ts · 14'), f('ui/InviteExpired.tsx'), f('copy, types, fixtures · 9')] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

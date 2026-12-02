@@ -1,0 +1,46 @@
+.flow {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.state {
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--lime-wash);
+  color: var(--lime);
+}
+.state[data-proven='false'] {
+  background: transparent;
+  border: 1px dashed var(--amber);
+  color: var(--amber);
+}
+.step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+  padding-left: 14px;
+  color: var(--soft);
+}
+.arrow {
+  color: var(--muted);
+}
+.to {
+  color: var(--text);
+}
+.proof {
+  font-size: 11px;
+  color: var(--muted);
+}
+.step[data-gap='true'] .action,
+.step[data-gap='true'] .proof {
+  color: var(--amber);
+}

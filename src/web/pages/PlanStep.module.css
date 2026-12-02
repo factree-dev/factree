@@ -1,0 +1,148 @@
+.main {
+  max-width: 1376px;
+  margin: 0 auto;
+  padding: 32px;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  align-items: flex-end;
+}
+.titles {
+  flex: 999 1 420px;
+  min-width: 0;
+}
+.kicker,
+.label {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.kicker {
+  font-size: 12px;
+  color: var(--lime);
+}
+.label {
+  font-size: 11px;
+  color: var(--muted);
+}
+.headline {
+  margin: 8px 0 0;
+  font-family: var(--font-head);
+  font-size: 40px;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.lede {
+  margin: 10px 0 0;
+  max-width: 720px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.lede a {
+  color: var(--lime);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.plan {
+  margin-top: 28px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.task {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.taskHead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.taskId {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--lime);
+}
+.taskName {
+  font-size: 15px;
+  font-weight: 600;
+}
+.facts {
+  margin: 10px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.facts div {
+  display: flex;
+  gap: 10px;
+}
+.facts dt {
+  flex: none;
+  width: 84px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.facts dd {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.heading {
+  margin: 10px 0 0;
+  font-family: var(--font-head);
+  font-size: 18px;
+}
+.prose,
+.lines {
+  margin: 0;
+  max-width: 760px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--soft);
+  overflow-wrap: anywhere;
+}
+.prose {
+  white-space: pre-line;
+}
+.lines {
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hints {
+  margin-top: 28px;
+}
+@media (max-width: 640px) {
+  .main {
+    padding: 20px 16px;
+  }
+}

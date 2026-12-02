@@ -1,0 +1,96 @@
+/* Stays at the bottom of the window as the top bar stays at its top: sticky, in the flow, opaque.
+   In the flow, so the page ends above it and its last line can always be scrolled into view. */
+.dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 5; /* under the top bar */
+  margin-top: auto; /* a page shorter than the window: still at the window's bottom edge */
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: var(--dock-bar-height); /* closed; open, the height is set inline (panelSize.ts) */
+  background: var(--ground);
+  border-top: 1px solid var(--line);
+}
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: calc(var(--dock-bar-height) - 1px);
+  padding: 0 18px;
+  border: 0;
+  background: var(--ground);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: left;
+  white-space: nowrap;
+}
+.bar:hover {
+  background: var(--surface);
+}
+.bar:focus-visible {
+  outline-offset: -2px;
+}
+.dock[data-open='true'] .bar {
+  border-bottom: 1px solid var(--line);
+}
+/* What waits and the key are always whole; the agent's own words give way. */
+.count,
+.key {
+  flex: none;
+}
+.count {
+  color: var(--amber);
+}
+.words {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.who,
+.clock,
+.meta {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.who {
+  color: var(--text);
+}
+/* The time goes before who it is about. */
+.clock,
+.meta {
+  flex-shrink: 100;
+}
+.clock,
+.meta {
+  font-variant-numeric: tabular-nums;
+}
+/* The first to give way in a narrow window. */
+.activity,
+.none {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.none {
+  color: var(--soft);
+}
+.meta {
+  margin-left: auto;
+}
+.key {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: 11px;
+}

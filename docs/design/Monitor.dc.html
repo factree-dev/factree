@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Monitor — the pulse</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&amp;family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0F0C}
+a{color:#C8F04A;text-decoration:none}a:hover{color:#E2FF8A}
+</style>
+</helmet>
+<div style="min-height: 1000px; background: #0E0F0C; color: #EDEEE8; font-family: Inter, sans-serif">
+  <header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px 32px; border-bottom: 1px solid #2A2D2E">
+    <div style="display: flex; align-items: center; gap: 10px; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 18px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C8F04A" stroke-width="2" aria-hidden="true"><path d="M3 12h18M7 6v12M17 6v12"/></svg>factree</div>
+    <nav aria-label="Stages" style="display: flex; flex-wrap: wrap; gap: 4px; margin-left: 24px; font-size: 14px">
+      <a href="Main.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">The line</a>
+      <a href="Spec.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">1 Spec</a>
+      <a href="Build.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">2 Build</a>
+      <a href="Verify.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">3 Verify</a>
+      <a href="Review.dc.html" style="padding: 10px 14px; border-radius: 8px; color: #9A9E98">4 Review</a>
+      <a href="Monitor.dc.html" style="padding: 10px 14px; border-radius: 8px; background: #1F2220; color: #EDEEE8">5 Monitor</a>
+    </nav>
+    <div style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9A9E98">INV-42 · live 100% · 31h</div>
+  </header>
+
+  <main style="max-width: 1376px; margin: 0 auto; padding: 32px; box-sizing: border-box">
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-end">
+      <div style="flex: 999 1 480px; min-width: 0">
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #C8F04A; letter-spacing: 0.08em; display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 99px; background: #C8F04A"></span>WATCHING · 17h LEFT</div>
+        <h1 style="margin: 8px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 40px; letter-spacing: -0.01em">Your spec, running in production.</h1>
+        <p style="margin: 8px 0 0; font-size: 15px; line-height: 1.55; color: #B8BCB5; max-width: 640px">Each scenario became a live signal at ship time. Nobody had to write a dashboard, and nobody has to prompt the watcher.</p>
+      </div>
+    </div>
+
+    <div style="margin-top: 28px; display: flex; flex-wrap: wrap; gap: 24px">
+      <section aria-label="Scenario signals" style="flex: 999 1 620px; min-width: 0; background: #17191A; border: 1px solid #2A2D2E; border-radius: 16px; padding: 6px 0">
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+          <div style="display: grid; grid-template-columns: 44px minmax(0, 1.6fr) minmax(0, 1.4fr) 110px; gap: 16px; align-items: center; padding: 14px 20px; border-bottom: 1px solid #202322">
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9A9E98">{{r.id}}</span>
+            <div style="min-width: 0"><div style="font-weight: 600; font-size: 14px">{{r.name}}</div><div style="font-size: 12px; color: #9A9E98; margin-top: 2px">{{r.metric}}</div></div>
+            <div style="display: flex; align-items: flex-end; gap: 3px; height: 32px">
+              <sc-for list="{{r.bars}}" as="b" hint-placeholder-count="20"><div style="flex: 1; height: {{b.h}}; background: {{b.c}}; border-radius: 2px"></div></sc-for>
+            </div>
+            <span style="text-align: right; font-family: 'JetBrains Mono', monospace; font-size: 15px; color: {{r.c}}">{{r.val}}</span>
+          </div>
+        </sc-for>
+      </section>
+
+      <aside style="flex: 1 1 340px; display: flex; flex-direction: column; gap: 16px">
+        <div style="background: #17191A; border: 1px solid #2A2D2E; border-radius: 16px; padding: 18px">
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9A9E98; letter-spacing: 0.08em">WATCHERS</div>
+          <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.45">
+            <div style="padding: 12px; border-radius: 10px; background: #0E0F0C"><span style="color: #9A9E98">When</span> S1 accept rate &lt; 85% for 30 min <span style="color: #9A9E98">→</span> turn the flag off and page the author</div>
+            <div style="padding: 12px; border-radius: 10px; background: #0E0F0C"><span style="color: #9A9E98">When</span> expiry sweep misses a run <span style="color: #9A9E98">→</span> rerun it and post in #team-dragon</div>
+            <div style="padding: 12px; border-radius: 10px; background: #0E0F0C"><span style="color: #9A9E98">For</span> 48h after each deploy <span style="color: #9A9E98">→</span> compare against the last 7 days</div>
+          </div>
+        </div>
+
+        <div style="background: #2A2111; border: 1px solid #5A4419; border-radius: 16px; padding: 18px">
+          <div style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #FFCF85; letter-spacing: 0.08em">BACK TO THE SPEC</div>
+          <p style="margin: 10px 0 0; font-size: 14px; line-height: 1.5">9% of S3 refusals are the same person with a capitalised email. That's the question from review, answered by prod.</p>
+          <a href="Spec.dc.html" style="margin-top: 12px; display: inline-block; padding: 12px 14px; border-radius: 10px; background: #FFB547; color: #0E0F0C; font-weight: 600; font-size: 14px">Draft scenario S8 →</a>
+        </div>
+
+        <div style="font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 2; color: #9A9E98">
+          <div><span style="color: #EDEEE8">31h</span>  deployed · flag 10%</div>
+          <div><span style="color: #EDEEE8">27h</span>  flag 100% · auto, signals green</div>
+          <div><span style="color: #FFB547">06h</span>  S3 pattern spotted</div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = '#C8F04A', A = '#FFB547';
+    const bars = (vals, c, hot) => vals.map((v, i) => ({ h: v + '%', c: hot && i >= vals.length - hot ? A : c }));
+    return {
+      rows: [
+        { id: 'S1', name: 'Invitee accepts in time', metric: 'accept rate', val: '94%', c: L, bars: bars([70,72,75,80,78,82,85,88,90,92,91,93,94,92,95,94,93,94,96,94], L) },
+        { id: 'S2', name: 'Link has expired', metric: 'expired pages shown · re-invite clicks', val: '212 · 61%', c: L, bars: bars([40,42,38,45,50,48,52,55,50,58,60,57,62,64,60,66,63,65,68,66], L) },
+        { id: 'S3', name: 'Wrong person opens the link', metric: 'refusals', val: '38', c: A, bars: bars([20,22,18,24,26,25,30,28,32,30,34,36,40,44,50,55,60,64,70,72], L, 6) },
+        { id: 'S4', name: 'Admin revokes an invite', metric: 'revokes · post-revoke accepts', val: '17 · 0', c: L, bars: bars([10,12,8,15,10,14,12,18,10,16,12,14,20,12,15,18,12,16,14,15], L) },
+        { id: 'S6', name: '20 invites a minute, max', metric: 'rate-limit hits', val: '3', c: L, bars: bars([5,4,6,5,8,4,5,6,4,5,7,5,4,6,5,4,8,5,6,5], L) },
+        { id: 'job', name: 'Expiry sweep', metric: 'runs on time', val: '31/31', c: L, bars: bars([90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90,90], L) }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

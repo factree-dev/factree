@@ -1,0 +1,51 @@
+.composer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 8px 8px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.composer:focus-within {
+  border-color: var(--lime);
+}
+.plus {
+  font-family: var(--font-mono);
+  color: var(--lime);
+  font-size: 18px;
+}
+.input {
+  flex: 1 1 240px;
+  min-width: 0;
+  padding: 10px 0;
+  background: transparent;
+  border: 0;
+  font-size: 15px;
+}
+.input:focus-visible {
+  outline: none;
+}
+.input::placeholder {
+  color: var(--muted);
+}
+.start {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--lime);
+  color: var(--ground);
+  font-weight: 600;
+}
+.start:disabled {
+  background: var(--track);
+  color: var(--muted);
+  cursor: default;
+}
+.error {
+  flex-basis: 100%;
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--red);
+}

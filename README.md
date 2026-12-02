@@ -4,179 +4,288 @@
 
 # Factree
 
-**A self-improving observable software factory for Claude Code.**
+**The software factory you actually enjoy using.**
 
-You decide. Factree specs, plans, builds and opens the pull requests, one per task, stops only when it needs you, and learns from every decision.
+Type a sentence. Factree writes the spec, plans it, builds it with parallel agents, proves every scenario and opens the pull request. It stops only when it needs you.
 
-[![version](https://img.shields.io/badge/version-0.19.0-black)](plugins/factree/.claude-plugin/plugin.json)
-[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](#install)
+[![version](https://img.shields.io/badge/version-0.20.0-black)](plugins/factree/.claude-plugin/plugin.json)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![stages](https://img.shields.io/badge/spec%20·%20plan%20·%20build%20·%20review-working-2ea043)](#status)
 
-[Install](#install) · [Commands](#commands) · [The companion](#the-companion) · [Gets better as you use it](#gets-better-as-you-use-it) · [Configure](#configure) · [Roadmap](#status)
+[Quick start](#quick-start) · [How it works](#how-it-works) · [The screens](#the-screens) · [The plugin](#the-plugin) · [Develop](#develop)
 
 </div>
 
-<p align="center"><img src="docs/factree-demo.gif" alt="The Factree companion building a URL shortener: Claude writes the spec, two decisions are answered in the browser, then it plans backend and frontend, builds three tasks with two in parallel, builds all 9 scenarios' tasks and opens the pull request, which merges at 100%" width="900"><br><sub>A URL shortener, from "members want short links" to a merged pull request, recorded from the real companion. You answer two decisions; Factree does the rest.</sub></p>
-
----
+<p align="center"><img src="docs/screenshot.png" alt="A spec in Factree: the four steps across the top, its scenarios, and the session dock at the bottom" width="900"><br><sub>A spec's page, with a scripted run.</sub></p>
 
 ## Why Factree
 
-- **Less prompting, more deciding.** Claude asks only what changes the build, as one numbered brief with a recommendation each. A single "yes" settles it. Everything else is Claude's call, listed so you can overrule it.
-- **Every change starts as a spec.** A requirement from a ticket, a page or a chat becomes a spec grounded in your code: testable requirements, scenarios with IDs, what's in and out, and what must never happen.
-- **Plans follow your repo, not a template.** Every pattern a plan reuses cites where your repo already does it. Anything new needs your approval by name.
-- **Tasks fit one code review.** 300 changed lines by default, test-first, each proving named scenarios, reviewed by a fresh reviewer before it merges.
-- **Tests first, nothing claimed.** Every task is built test-first and the branch's full suite runs before the pull request. Verify, which marked scenarios proved or failing, is paused while it's redesigned, so nothing says a scenario is proved.
-- **It runs on its own once nothing is uncertain.** No approval clicks: answer the open decisions and it specs, plans, builds and opens the pull requests in the same session. Review comments come back into the flow. It never merges.
+- **Everything is a spec.** Requirements and scenarios with permanent ids, grounded in your code.
+- **No approval clicks.** Each step hands on to the next. Only an open question, a permission or a spec you edited by hand waits for you.
+- **Parallel builds.** One agent per task, each in its own git worktree. Agents that want the same file take turns.
+- **Proved, not claimed.** A fresh verifier that never saw the build proves each scenario with evidence.
+- **You can always step in.** Every agent's whole session is in one dock: answer, message, interrupt, stop or take over.
+- **Your repo stays yours.** Specs, worktrees and the event log live in `.factree/`, outside git. Factree never merges.
 
-## Install
+## Quick start
+
+Needs Node.js 22.13+, git and a Claude Code login. The [GitHub CLI](https://cli.github.com) (`gh`) is needed for pull requests.
+Factree is not on npm yet, so run it from a clone:
+
+```sh
+git clone https://github.com/factree-dev/factree
+cd factree
+npm install
+npm run build
+cd /path/to/any/git/repo
+node /path/to/factree/dist/server/cli.js     # what `npx factree` will run once published
+```
+
+Options: `--port <n>`, `--no-open`, `--max-lanes <n>`, `--permission-mode acceptEdits|default|auto|bypassPermissions`, `--use-api-key`, `--ask-before-commands`, `--no-pr`.
+`factree check [id]` validates specs; `factree approve <id>` approves one from a terminal.
+
+Agents bill your Claude Code login, like your own terminal sessions. An `ANTHROPIC_API_KEY` exported in your
+shell is not passed to them unless you start Factree with `--use-api-key`.
+
+**Coming from 0.19 or earlier?** This is a new product. The `/factree:build`, `/factree:review`, `/factree:ui` and
+`/factree:init` commands and the companion page are gone: the app builds, verifies and opens the pull request. The
+old version is in this repo's history.
+
+## How it works
+
+Everything is a spec moving through four steps.
+
+1. **Spec.** Type a sentence on the home page. Claude reads your code, asks you at most three questions on the
+   page, and writes `.factree/specs/<name>/spec.md`, which git ignores. You read it as a story:
+   scenario cards, with vague words flagged, and a flow. If nothing in it is open, it goes on by itself; nobody has to
+   approve it. A requirement blocked by an open question holds it back until you answer.
+2. **Plan.** Build starts a planner first. It reads your code and writes two files beside the spec:
+   `design.md` (the approach, the existing patterns it follows, its decisions) and `tasks.md` (the spec split
+   into tasks, each saying which scenarios it covers, which files it touches and which tasks it depends on). It
+   may ask you to confirm at most three decisions. Nobody approves a plan: a ready one builds by itself. A plan
+   with a gap (a scenario no task covers, an unknown id, a circle, a cited file that does not exist) builds
+   nothing and says why.
+3. **Build.** One agent per task, each in its own copy of the repo (a git worktree on its own branch), as many
+   at once as the plan allows: a task waits for the tasks it depends on, and tasks that list the same file take
+   turns. Each starts on top of the work already landed, and their work is combined into one build. A task that
+   fails holds back only what depends on it, and can be retried alone.
+4. **Verify.** When the last task has landed, one more agent starts by itself, once, on the combined build. It
+   has never seen the build: it gets only the spec's behaviour and the running software, and proves each
+   scenario with evidence. A scenario that fails can be sent back to build with one key (one agent, no new
+   plan); the verifier runs again when the fix lands.
+
+When every scenario is proved, Factree pushes the build and opens a pull request for it, by itself. Merging
+the pull request is yours.
+
+### The screens
+
+- **The sidebar** lists every spec in one list, the one that last had something happen to it first (written or
+  edited, approved, planned, an agent of its started, asked you something or finished), each
+  with its four steps as coloured dots and where it stands in a few words. `[` and `]` step through them;
+  `\` (or the arrow on the sidebar) collapses it to a rail of dots.
+- **Home** (`0` or `N`): the box that starts a new spec from a sentence, and anything being written.
+- **A spec** (`1` Spec, `2` Plan, `3` Build, `4` Verify): the same strip sits on top of all four steps, and
+  everything you say to the factory goes through the session dock at the bottom, whichever step you are on.
+  `D` on any step deletes the spec: a dialog names what goes (its folder, which is not in git and cannot be brought
+  back, every agent run, running ones stopped, and their worktrees and branches, unmerged work included) and nothing is removed until
+  you press Enter. Code already merged into your branch stays, and nothing is committed for you.
+  A spec saved by hand waits for one key, `B`, on a card in the dock; nothing else starts a planner or a build.
+  Spec: tabs `S` story, `C` scope, `Q` open questions, `F` flow, `R` raw.
+  Plan: `X` stop the planner. A planner that stopped short is resumed from its session's message box.
+  Build, one row per task: `J/K` tasks · `R` retry the selected task · `X` stop its agent · `T` take over ·
+  `Z` discard the build.
+  Verify: `J/K` scenarios · `B` send back · `V` verify again (both are buttons of the dock).
+
+### Pull requests
+
+When a verifier finishes with every scenario proved, Factree pushes the build to a branch on `origin`
+and opens a pull request against the branch you have checked out, using the GitHub CLI (`gh`). The branch
+holds the build's own commits and no spec, design or task list; the description gives the spec's purpose and
+lists each scenario and how it was proved. A later build of the same spec updates the same pull request. Your own
+branch is never touched.
+
+The branch is named the way the repo names its branches:
+
+1. by the rule written in `CLAUDE.md`, `AGENTS.md` or `CONTRIBUTING.md` (also in `.github/` or `docs/`), the first
+   that states one;
+2. with no rule, in the style that more than half of the 30 most recently merged pull requests share, leaving out
+   `factree/`, `dependabot/` and `renovate/` branches, if at least 5 are left;
+3. otherwise `<type>/<spec>`, the type being `feat`, `fix`, `docs`, `refactor` or `chore`.
+
+A short agent, the branch namer, reads the rules and picks the type. It never asks you anything, and after 3 minutes
+the pull request opens without it, from `feat/<spec>`. A ticket the style wants comes from the spec's `sources`, and is
+left out when there is none. A branch that Factree did not push for the spec is never overwritten: the name gets `-2`,
+`-3` and so on. While a spec's pull request is open, later builds go to its branch, whatever the rule says by then.
+
+No pull request is opened, and the Verify step says why, when the repo has no `origin`, `gh` is missing or not
+signed in, or your branch is not on `origin`. `--no-pr` turns the step off. Factree never merges a build: with no pull
+request, the Build step names the branch that holds it, for you to merge yourself.
+
+### Sessions
+
+Every agent run is shown the same way and in the same place: the session dock, a one-line bar at the bottom of
+the window on every step of a spec's page, and on the home page while a spec is being written. The bar names the
+agent of the step you are looking at, its state and what it is doing; `L` or a click opens it to the lower half
+of the window, and it stays open or closed as you left it, except that it opens by itself once for each new
+thing that waits on you. `I`, `X` and `T` reach that agent either way.
+
+- **What waits on you:** on a spec's page, a card for every question, permission request and held collision of
+  that spec's agents, and for a spec saved by hand or not ready, sits at the top of the open dock on every step
+  and names who asks. The bar counts them ("2 need you"), open or closed. `Y`, `N`, `P` (let them pair) and `B`
+  (build) act on the first card of their kind, only while the dock is open. "1 needs you →" in the top bar leads
+  to the spec's page with the dock open.
+
+Drag the open dock's top edge, or the expanded sidebar's right edge, to resize it. `Tab` reaches both edges: the
+arrow keys move the focused one, `Enter` or a double click puts it back to its default size. The browser
+remembers both sizes.
+
+- **See everything:** what the agent says, its reasoning when the model shares it, and every action with what
+  it was asked to do and what came back (click an action to open it). While it is generating, a live line says
+  how much it has produced.
+- **Step in:** type a message (`/` opens the dock with the cursor in its message box), which it reads while it
+  works; `I` interrupts what it is doing and waits for your next message; `X` stops it; `T` copies the command to
+  take it over in a terminal.
+- **Change the spec:** on the Spec step, with no spec writer running, the message box starts one: say what should
+  change and press "Change".
+- **When an input fails,** a red line above the message box says so, and what you typed stays.
+- **Resume:** a build that stopped short (the server restarted, you stopped it, it failed) keeps its work.
+  `R` on Build, or the Resume button in its session, carries on in the same session and worktree; type a
+  message first to tell it what to do next. Stopping the server stops running agents; resume them after.
+
+### Details
+
+- **Specs** are files in `.factree/specs/`, on this machine only: Factree adds `.factree/` to
+  `.git/info/exclude`, so they never show in `git status` or reach a commit, and a `specs/` folder of your repo's
+  own is left alone. They are in the Factree format: OpenSpec requirement and scenario blocks with permanent
+  ids (`R2.S1`), plus scope, decisions, open questions and an optional flow. Edit them from the page (the dock's
+  message box on the Spec step), with `/factree:spec` in Claude Code, or by hand; the page follows the file.
+  Plain OpenSpec files read too.
+- **Nothing waits for you unless something is open.** A spec an agent wrote or changed with no validation
+  error and no requirement blocked by an open question is approved by the flow when the agent finishes, and its
+  planner starts by itself; the build and the verifier follow the same way. A spec you wrote or edited by hand
+  waits for one key, `B`, which approves it in your name and plans it, so a half-saved file starts nothing.
+  Approval lapses when the spec's behaviour (Purpose, Scope, Requirements, Sketch) changes.
+  Merging is always yours: Factree never merges.
+- **Shell commands run without asking**, inside the operating system's sandbox (built in on macOS; needs
+  bubblewrap on Linux). An agent's commands can write only in its own worktree, the repo's git directory (so it
+  can commit) and temp folders, and can use local ports. A command that needs more than that still asks, and
+  the card says why. `--ask-before-commands` brings back asking before every command; on a machine with no
+  sandbox, that is what happens anyway.
+- **What still asks:** a command that has to leave the sandbox, access to a network host, and reading a file
+  outside the agent's folder and its temp folder. Headless Chrome cannot start inside the macOS sandbox, so an
+  agent that needs a browser asks for one; it is told to start it once and keep using it.
+- **The spec writer** works in your checkout but may write only under `.factree/specs/`: its file tools are
+  held to that folder and its shell commands are denied writes to everything beside it, the event log included.
+  (On Linux a shell command can still create a file or folder that did not exist when the session began.) **The
+  planner** works there too and may write only its spec's `design.md` and `tasks.md`. An answer you gave
+  the planner is recorded under the design's Decisions with your name.
+  Every other agent works in a worktree under `.factree/`, which Factree adds to `.git/info/exclude`.
+- **One build:** as each task lands, the build so far is merged into its branch, so the newest combined branch
+  always holds the whole build. That branch is what the verifier starts from and what the pull request offers. Work that
+  does not merge with the build fails its task ("does not combine with T1"); retry starts a new agent for it
+  on top of the build as it stands.
+- **The verifier** cannot edit files, and the build's worktree, `.factree/specs/`, the event log and Claude
+  Code's session transcripts are fenced off from its file tools and shell commands. It is briefed by Purpose, Scope,
+  Requirements and Sketch only, never Code, Decisions or Observations.
+- **Several agents at once:** up to `--max-lanes` run together (default 6); the rest queue. Before an agent
+  edits a file another running agent got to first, it is paused until that one finishes, then builds on its
+  work. Each gets ten ports of its own (`PORT`, `FACTREE_LANE_PORTS`).
+
+In the code, an agent run is called a lane.
+
+## The plugin
+
+`plugins/factree` is a Claude Code plugin holding Factree's skills. Factree loads it into every lane it starts.
+To use the skills in your own sessions:
 
 ```
 /plugin marketplace add factree-dev/factree
 /plugin install factree@factree
 ```
 
-Restart Claude Code. **First run:** just run any command in a git repo, such as `/factree:spec <requirement>` or `/factree:ui`; Factree creates a workspace for it on your machine, never in the repo. Run `/factree:init` to put it somewhere else (a folder shared by several repos, or a central one) or to set starting preferences. To update: `/plugin` → factree → update, then start a new session.
+- `/factree:spec <requirement, file, URL or ticket>` turns a requirement into `.factree/specs/<capability>/spec.md`,
+  grounded in the code: it reads first, asks at most three questions, writes, validates, and stops for your
+  approval. It never writes code.
+- `/factree:plan <capability>` plans the build of an approved spec: it reads the code, follows the patterns it
+  finds, and writes `design.md` and `tasks.md`. It defines the plan's format.
+- `factree:spec-format` is the format reference the other skills and lanes load.
 
-## The 30-second tour
-
-```
-/factree:spec Members want short links that redirect, and to see how often each is opened
-```
-
-Claude reads the code, sizes the request, and sends one brief:
-
-```
-Decisions for you
-1. Let members pick their own short codes? → Not yet: random 7-character codes (recommended). Otherwise: custom codes, first come first served.
-2. Do short links expire? → Never, unless the owner deletes them (recommended). Otherwise: after a year without opens.
-My calls: a. 302 redirects, so every open is counted  b. the same link twice → the same short link
-Reply "yes" to take the recommendations, or e.g. "2: after a year".
-```
-
-Reply `yes` and Factree takes it from there, with no approvals to click through: a plan split by backend and frontend, tasks built in parallel git worktrees, each on its own branch and reviewed before it merges, a review of the whole branch, and one pull request per task, in each task's repo:
-
-```
-url-shortener: 3 tasks merged
-npm test: 214 passed · npm run build: ok
-Pull requests opened, in merge order: #42 (T1), #43 (T2, on #42), #44 (T3)
-```
-
-Reviewer comments come back to Claude: a code change goes through build again before it's pushed, a behaviour change through the spec first.
-
-See the worked example from the recording: [the spec](examples/.factree/specs/url-shortener.md) and [the plan](examples/.factree/work/001-url-shortener/).
-
-## Commands
-
-| | Command | In | Out |
-|---|---|---|---|
-| **Spec** | `/factree:spec` | any requirement | `.factree/specs/<capability>.md`: purpose, scope and anti-goals, requirements with scenarios, a sketch of anything you'll see, decisions, open questions |
-| **Plan** | `/factree:plan` | a spec with nothing open | `plan.md` (order, coverage, global constraints, review focus) plus a design and tasks for each vertical it touches: backend, frontend, infra… |
-| **Build** | `/factree:build` | a plan with nothing open | a branch `factree/<work>-T<n>` per task in its repo, test-first, reviewed, in parallel where the plan allows, merged into a local `factree/<work>` for a review of the whole branch |
-| **Review** | `/factree:review` | an implemented plan | one GitHub pull request per task, in its repo, stacked by dependency and linked in merge order, each saying what was built and where to look; comments fixed on the task's branch, through build or the spec; conflicts with the base resolved the repo's way and tested, or brought to you; never merged by Factree (needs the [GitHub CLI](https://cli.github.com)) |
-| **Companion** | `/factree:ui` | a workspace | a local page following every spec live through the stages, where you can make the decisions Claude waits on |
-| **Set up** | `/factree:init` | a repo or folder | a workspace where you want it, with starting preferences (optional: every command makes one on first use) |
-
-## The companion
-
-```
-/factree:ui
-```
-
-A local page at `http://localhost:4747` that follows the factory live. Needs Node.js 20+; nothing to install.
-
-- **Follow the loop.** Across the top of every spec, stations (Spec, Plan, Build, Review) tick green as they finish. The active one ripples, blue while Claude works and orange while it waits on you, beside the percentage and what's happening: "Building… T2 of 3", "2 decisions waiting". Click a station to open that stage. When the spec changes, the stages it undid turn grey until they're redone, and a change after review starts a new round.
-- **One status everywhere.** The spec list, the line and the stage pages read the same state, so they never disagree. "Paused · 25 min ago" when a session has gone quiet.
-- **Pull requests stay current.** Merges, closes and review decisions show up even when nothing is following the pull request: the session hook catches up in the background when a session starts, and at most every 5 minutes after.
-- **Decide from the browser.** A spec waiting on you says so on every view; its **Decisions** tab holds a card per decision with the recommendation, the options and links to what it's about. `Enter` takes the recommendation, `1`–`9` picks an option, `r` requests changes. If the Claude Code session that asked is open, Claude carries on within seconds, with nothing typed.
-- **See everything.** Specs (waiting on you first, then latest activity), requirements and scenarios, sketches, plans by vertical with their designs, diagrams and tasks, the build, and the pull request with each reviewer's comment and how it was handled.
-- **Find anything.** `⌘ /` searches every spec, requirement, scenario, decision, plan, task and pattern, and every item has a link you can share.
-
-It writes nothing but your decisions. Specs and plans stay plain markdown in your local workspace.
-
-## Gets better as you use it
-
-- **It learns your repo.** Code no built-in lens covers (scripts, tooling, plugin files) gets a lens drafted from your conventions, approved once, saved in `.factree/lenses/` and reused by every later plan. Repo profiles cache how each project builds and tests.
-- **It learns from what keeps happening.** After each build, Factree looks for repeats and proposes up to three lessons:
-
-| Loop | Learns from | Becomes |
-|---|---|---|
-| Your decisions | the same recommendation taken, or the same call overruled, again and again | a proposed preference or default |
-| Reviews and failures | the same review finding or root cause across tasks | a rule in the repo's lens or profile |
-| Escaped bugs | a bug found after a spec was verified | a new question in the spec and plan checklists |
-
-- **It turns gaps into fixes.** A plan's Review focus sends untested failure modes back to the spec. Every call Claude makes alone is logged with a one-click override.
-
-Every lesson is proposed as a decision (in the terminal and as a card in the companion), never applied silently, and saved as a plain file in your workspace that later runs read: `preferences.md`, `defaults.md`, a lens, or `checklists/`. A lesson you reject is never proposed again.
-
-## Configure
-
-`.factree/preferences.md` in your workspace ([every key](plugins/factree/shared/preferences.md)):
-
-```
-flow: auto                   # stop only for open decisions; "step" stops for approval after every stage (default: auto)
-review_budget: 300           # most changed lines per task (default: 300)
-```
-
-There are no approval stops: a spec or plan with nothing left open is approved by the flow and the work carries on. You're asked only for real decisions: an open question, a new pattern, dependency or lens, or a stuck task.
-
-<details>
-<summary><b>Where things live</b></summary>
-
-Everything goes in a `.factree/` workspace, found like git finds `.git`:
-
-- `$FACTREE_HOME`, if set: a central place, possibly its own repo
-- otherwise the nearest `.factree/` in the current folder or any parent, so one workspace can serve several repos beneath it
-- otherwise `<repo root>/.factree`, created the first time a command needs it
-
-Workspaces are local only: Factree keeps them out of git through the repo's own `.git/info/exclude`, never a tracked file, so nothing of Factree's lands in your team's repo.
-
-```
-.factree/
-  specs/<capability>.md
-  work/<NNN-slug>/plan.md, <vertical>/design.md, <vertical>/tasks.md
-  profiles/<project>.md      # how each project is built
-  lenses/                    # your own or generated lenses
-  preferences.md             # your defaults
-  defaults.md, checklists/   # lessons you approved
-  events.jsonl               # activity log, each event tagged with its Claude Code session
-  sessions/                  # what each session is doing (from the plugin's hooks)
-```
-</details>
-
-<details>
-<summary><b>Different kinds of code</b></summary>
-
-The process is the same everywhere. What's specific to a kind of code lives in **lenses**: which patterns to look for, which scale questions matter, which gaps to check, which design sections to add, and which tests prove what. Factree detects the stack from your manifests and loads the right lenses.
-
-Built in: **backend**, **frontend** and **infra** (Terraform, Helm, Docker and Compose, Kubernetes, CI). Code no lens covers gets a lens generated for it (see above). To adapt any lens to your team, add your version in `.factree/lenses/`.
-</details>
-
-## Status
-
-| Stage | |
-|---|---|
-| Spec · Plan · Build · Review | ✅ working, running on their own end to end; merging stays with people |
-| Companion | ✅ live view, decisions, search, the pull request and its comments |
-| Self-improving loops | ✅ recording and proposing lessons; they get useful as runs accumulate |
+`factree check [id]` validates specs from a terminal. This repo is built the same way, so
+its own specs are local too.
 
 ## Develop
 
-```
-bash tests/run.sh                         # script tests: validators, detection, hooks, review, workspace setup
-cd apps/companion && npm install
-npm test                                  # companion tests
-npm run dev                               # companion on :5173 against the test fixture workspace
-npm run build                             # rebuild into plugins/factree/ui (commit the result)
-npm run demo                              # re-record docs/factree-demo.gif from the real companion (needs Chrome and ffmpeg)
+```sh
+npm run dev          # server (restarts on change) + Vite on http://localhost:5173
+npm test             # node:test, no model calls
+npm run typecheck
+FACTREE_RUNTIME=fake npm run dev   # scripted lanes: work on the UI without spending anything
 ```
 
-Factree builds Factree: every change to this repo goes through its own spec, plan, build and review, in a local `.factree/` workspace, which stays out of the repo like everyone else's. Skill test cases live in [`tests/*-skill/cases.md`](tests/).
+The scripted planner writes one task per requirement. Point `FACTREE_FAKE_PLAN` at a folder to script it
+instead: its `design.md` and `tasks.md` are used as the plan, each line `question | recommended` of its
+`questions.md` is asked first, and a file called `fail` makes the planner fail. A scripted task agent writes the
+files its task touches; a task whose name contains `[fail]` fails until retried, and two whose names contain
+`[clash]` do not combine. The scripted branch namer reads lines like "Name branches `feature/<description>`"; set
+`FACTREE_FAKE_NAMING` to its report as JSON (`{"type":"fix","claude_rule":"work/{id}"}`), or to `fail`, to script it.
+`FACTREE_FAKE_STEP_MS` sets the pause between steps.
 
-## Credits
+## Layout
 
-The spec, plan, build and review skills borrow ideas from [obra/superpowers](https://github.com/obra/superpowers): sketches and playback from brainstorming, decisive steps and review focus from writing-plans, per-task and whole-branch review and the fix loop from subagent-driven development, evidence before claims from verification-before-completion, and checking review comments before acting on them from receiving-code-review.
+```
+src/shared/     event vocabulary and the projections: lanes, race numbers, specs with their plan, build and
+                scoreboard; build.ts says where a plan and a build stand and which tasks may start;
+                pushed.ts says which branches of origin Factree pushed for a spec
+                (pure; used by server and UI); home.ts owns the paths of `.factree/` and its specs folder
+src/server/
+  eventlog/     append-only SQLite log + subscriptions
+  git/          repo discovery, worktrees, diff stats
+  runtime/      the agent seam: runtime.ts (interface), claude.ts (Agent SDK), fake.ts,
+                session-env.ts (which credential a lane bills), off-limits.ts (paths a session may not read),
+                session-temp.ts (the agents' temp folder, readable unasked)
+  lanes/        service.ts (lifecycle: worktree → session → events → outcome), slots.ts (lane cap),
+                confinement.ts (what the shell commands of a lane in the checkout may write),
+                collisions.ts + radar.ts (who holds which file, who waits), landing.ts (discard),
+                tasks.ts (a build of a plan: starts task lanes in order, combines what lands into one build)
+  specs/        parse.ts (spec reader), validate.ts (errors, warnings, vague words), watcher.ts (files -> log),
+                approvals.ts (draft -> approved), writer.ts (spec from a sentence),
+                plan.ts (plan reader and readiness check), planner.ts (the planner lane, its questions, resuming it),
+                task-brief.ts (what one task's agent is told), builds.ts (plan or build, retry, resume, send back),
+                deleter.ts (delete a spec: forget it, stop its agents, remove its folder, worktrees and branches)
+  verify/       verifier.ts (fresh-context verify lanes), prompt.ts (what the verifier is told)
+  ship/         pull-requests.ts (push a proved build, open its pull request), pr-body.ts (what it says),
+                namer.ts (the agent that reads the written rules and picks the type), branch-name.ts (decides the name),
+                branch-style.ts (patterns, and the one the merged branches share), free-branch.ts (a name free on origin)
+  http/         JSON API, SSE stream, static UI
+  app.ts        composition root      cli.ts   the `factree` command      spec-commands.ts   check, approve
+plugins/factree/   the Claude Code plugin: skills/spec, skills/plan, skills/spec-format
+src/web/        React UI (CSS Modules, tokens in theme.css): App.tsx is the shell, pages/ the stations,
+                standing.ts where a spec stands at each station (the words and links that connect them),
+                deletion.ts what deleting a spec takes with it (the confirmation's lines),
+                components/SessionDock.tsx the session dock, the only place Session.tsx is drawn,
+                dock.ts the dock's words (who, state, "No session: …") and which agent a page docks,
+                dockOpen.ts whether the dock is open (the person's setting, kept in the browser),
+                waiting.ts what waits on the person, in order, and the words that count it,
+                dockSeen.ts opens the dock once per thing that waits (which were seen, kept in the browser),
+                attempt.ts carries out an input and keeps the one line that says it failed,
+                in components/: WaitingCards.tsx the dock's cards and their keys, MessageBox.tsx its message box,
+                Notice.tsx the red line, NoSession.tsx the dock's body on a step with no agent,
+                panelLimits.ts how small and large the sidebar and the dock may be in a given window,
+                panelSize.ts the sizes the person gave them (kept in the browser),
+                components/PanelEdge.tsx the edge that resizes either of them,
+                public/logo.svg the logo, the same file as docs/logo.svg (a test keeps them equal)
+scripts/        dev.mjs (`npm run dev`), version-bump.sh (CI: a plugin change bumps its version and the README badge)
+docs/           handoff.md (the plan), design/ (the UX target), logo.svg
+tests/
+```
+
+Every view is a fold over the event log (`src/shared/lanes.ts`), which is what will make replay possible.
+
+## Status
+
+| Step | |
+|---|---|
+| Spec · Plan · Build · Verify | working, end to end, ending in a pull request |
+| Review · Monitor · Replay | planned: see [docs/handoff.md](docs/handoff.md) and the designs in [docs/design/](docs/design/) |
 
 ## License
 

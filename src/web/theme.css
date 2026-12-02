@@ -1,0 +1,72 @@
+/* The dark workshop. Tokens from docs/handoff.md §7 and docs/design/*.dc.html. */
+:root {
+  --ground: #0e0f0c;
+  --surface: #17191a;
+  --raised: #1f2220;
+  --track: #232625;
+  --line: #2a2d2e;
+  --text: #edeee8;
+  --soft: #b8bcb5;
+  --muted: #9a9e98;
+
+  --lime: #c8f04a; /* progress, pass */
+  --lime-hover: #e2ff8a;
+  --lime-wash: #1f2a0e;
+  --amber: #ffb547; /* needs you */
+  --amber-soft: #ffcf85;
+  --amber-wash: #2a2111;
+  --amber-line: #5a4419;
+  --red: #ff6b5a; /* fail */
+  --red-line: #5a2620;
+  --blue: #7cb8ff; /* running */
+
+  --top-bar-height: 58px; /* the top bar on one line; what sits against it reads this */
+  --dock-bar-height: 36px; /* the session dock closed: its one-line bar */
+
+  --font-head: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: Inter, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--text);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

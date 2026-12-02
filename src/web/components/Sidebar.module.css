@@ -1,0 +1,198 @@
+/* Where the sidebar stands and its width: collapsed here, expanded set inline from panelSize.ts. */
+.frame {
+  flex: none;
+  width: 60px;
+  position: sticky;
+  top: 0;
+  /* Over the top bar (10) and the dock (5), so the resize edge's outer pixels can be reached along all of it. */
+  z-index: 11;
+  align-self: flex-start;
+  height: 100vh;
+}
+.frame[data-toggling='true'] {
+  transition: width 140ms ease-out;
+}
+.sidebar {
+  height: 100%;
+  overflow-y: auto;
+  padding: 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-right: 1px solid var(--line);
+  background: #111310;
+}
+.new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.new span:first-child {
+  color: var(--lime);
+  font-family: var(--font-mono);
+}
+.new:hover,
+.new[aria-current='page'] {
+  border-color: var(--lime);
+}
+.key {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.group {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.label {
+  padding: 0 12px 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: var(--soft);
+  text-decoration: none;
+}
+.item:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+.item[aria-current='page'] {
+  background: var(--raised);
+  color: var(--text);
+}
+.title {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dots {
+  flex: none;
+  display: flex;
+  gap: 3px;
+}
+.dot {
+  width: 18px;
+  height: 4px;
+  border-radius: 99px;
+}
+.hint {
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hint[data-group='you'] {
+  color: var(--amber);
+}
+.hint[data-group='working'] {
+  color: var(--blue);
+}
+.hint[data-group='done'] {
+  color: var(--lime);
+}
+.empty {
+  margin: 16px 12px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.foot {
+  margin-top: auto;
+  padding: 16px 12px 0;
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #5a5e5a;
+}
+
+.top {
+  display: flex;
+  gap: 6px;
+}
+.top .new {
+  flex: 1;
+  min-width: 0;
+}
+.toggle {
+  flex: none;
+  width: 36px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+}
+.toggle:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+/* Collapsed: a rail. Words go; each spec stays as its four dots, coloured by where it stands. */
+.sidebar[data-collapsed='true'] {
+  padding: 16px 8px;
+}
+.sidebar[data-collapsed='true'] .wide {
+  display: none;
+}
+.sidebar[data-collapsed='true'] .top {
+  flex-direction: column;
+}
+.sidebar[data-collapsed='true'] .toggle {
+  width: auto;
+  padding: 8px 0;
+}
+.sidebar[data-collapsed='true'] .new {
+  justify-content: center;
+  padding: 10px 0;
+}
+.sidebar[data-collapsed='true'] .label {
+  padding: 0 0 6px;
+  text-align: center;
+}
+.sidebar[data-collapsed='true'] .item {
+  padding: 10px 0;
+  align-items: center;
+}
+.sidebar[data-collapsed='true'] .row {
+  justify-content: center;
+}
+.sidebar[data-collapsed='true'] .dots {
+  flex-direction: column;
+}
+.sidebar[data-collapsed='true'] .dot {
+  width: 22px;
+}
+.sidebar[data-collapsed='true'] .hint {
+  font-size: 10px;
+}

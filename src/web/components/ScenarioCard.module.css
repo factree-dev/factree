@@ -1,0 +1,64 @@
+.card {
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.id {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.name {
+  font-weight: 600;
+  font-size: 16px;
+}
+.tag {
+  margin-left: auto;
+  flex: none;
+  padding: 4px 8px;
+  border-radius: 99px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  background: var(--lime-wash);
+  color: var(--lime);
+}
+.tag[data-tone='warn'] {
+  background: var(--amber-wash);
+  color: var(--amber);
+}
+.tag[data-tone='error'] {
+  background: #2a1512;
+  color: var(--red);
+}
+.steps {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  row-gap: 6px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.word {
+  padding-top: 3px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.lint {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--amber-wash);
+  color: var(--amber-soft);
+  font-size: 13px;
+}
+.lint[data-level='error'] {
+  background: #2a1512;
+  color: #ff8a7c;
+}

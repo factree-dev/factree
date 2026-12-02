@@ -1,6 +1,6 @@
 # Spec checklist
 
-## Part 1: Gaps to look for (step 6)
+## Part 1: Gaps to look for (step 5)
 
 Go through each area and ask whether the requirement, the code or an existing spec answers it. Note a gap only if the answer would change what gets built or how it's tested. Skip areas that don't apply.
 
@@ -41,7 +41,7 @@ Go through each area and ask whether the requirement, the code or an existing sp
 **Words to quantify**
 - Any of: fast, quick, large, small, many, few, scalable, robust, secure, simple, intuitive, user-friendly, gracefully, appropriate, reasonable, etc., soon, real-time, minimal.
 
-## Part 2: Quality checks before showing the spec (step 10)
+## Part 2: Quality checks before showing the spec (step 9)
 
 **Requirements**
 - [ ] Each requirement is one behaviour with one SHALL or MUST. No "and also".
@@ -65,6 +65,7 @@ Go through each area and ask whether the requirement, the code or an existing sp
 - [ ] Scope has an Anti-goals line, in the user's words or listed as your call.
 - [ ] Anything the user will look at has a Sketch section, and the summary showed it.
 - [ ] A standard spec was played back part by part before it was written.
+- [ ] A spec with screens or states has a flow, and no flow step is without a scenario.
 
 **Decisions and questions**
 - [ ] Every decision says what, because why, who and when, and a person made it.
@@ -75,4 +76,3 @@ Go through each area and ask whether the requirement, the code or an existing sp
 - [ ] No existing ID was renumbered or reused. Removed IDs are in `retired`.
 - [ ] Superseded decisions are struck through, not deleted.
 - [ ] Only what this requirement touches has changed.
-- [ ] `status` is `draft` and `updated` is today.
