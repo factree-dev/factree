@@ -29,6 +29,8 @@ export interface AppOptions {
   permissionMode: string;
   maxLanes?: number;
   askBeforeCommands?: boolean;
+  /** The model build agents are first started on. Absent: the person's Claude Code default. */
+  buildModel?: string;
   /** false: never open pull requests. A function: the GitHub CLI to use (tests). */
   pullRequests?: false | Gh;
   webRoot: string;
@@ -67,7 +69,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   const person = (await git(options.repoRoot, 'config', 'user.name').catch(() => '')) || 'you';
   const verifier = new Verifier(log, lanes, home);
   const planner = new Planner(log, lanes, options.repoRoot, person);
-  const tasks = new TaskBuilds(log, lanes, taskBrief);
+  const tasks = new TaskBuilds(log, lanes, taskBrief, options.buildModel);
   const approvals = new Approvals(log);
   const builds = new SpecBuilds(log, lanes, planner, tasks, approvals, person);
   const specs = new SpecWatcher(log, options.repoRoot);
@@ -91,6 +93,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     verifier,
     webRoot: options.webRoot,
     devOrigin: options.devOrigin,
+    buildModel: options.buildModel,
     meta: {
       repo: path.basename(options.repoRoot),
       root: options.repoRoot,

@@ -8,6 +8,7 @@
 // its task touches; a task named "[fail]" fails until it is retried, and one named "[clash]" also
 // rewrites factree-clash.txt, so two of those do not combine. As the branch namer it reports the rule that a line
 // like "Name branches `feature/<description>`" states, or what FACTREE_FAKE_NAMING says (the report as JSON, or `fail`).
+// Every role reports the model it was given, or `fake-model` when it was given none.
 
 import { existsSync } from 'node:fs';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -41,7 +42,7 @@ export class FakeRuntime implements Runtime {
       return !signal.aborted;
     };
 
-    emit({ type: 'session.started', data: { sessionId: 'fake-session', model: 'fake-model' } });
+    emit({ type: 'session.started', data: { sessionId: 'fake-session', model: request.model ?? 'fake-model' } });
     // Whatever the human says is acknowledged, as a real agent would fold it in.
     if (request.human) {
       const { messages } = request.human;

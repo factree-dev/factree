@@ -40,11 +40,16 @@ cd /path/to/any/git/repo
 node /path/to/factree/dist/server/cli.js     # what `npx factree` will run once published
 ```
 
-Options: `--port <n>`, `--no-open`, `--max-lanes <n>`, `--permission-mode acceptEdits|default|auto|bypassPermissions`, `--use-api-key`, `--ask-before-commands`, `--no-pr`.
+Options: `--port <n>`, `--no-open`, `--max-lanes <n>`, `--build-model <m>`, `--permission-mode acceptEdits|default|auto|bypassPermissions`, `--use-api-key`, `--ask-before-commands`, `--no-pr`.
 `factree check [id]` validates specs; `factree approve <id>` approves one from a terminal.
 
 Agents bill your Claude Code login, like your own terminal sessions. An `ANTHROPIC_API_KEY` exported in your
 shell is not passed to them unless you start Factree with `--use-api-key`.
+
+Build agents start on `sonnet`, to spend less; `--build-model <m>` names another model, and `--build-model default`
+means your Claude Code default. A second attempt (a retried task, a scenario sent back from Verify) always runs on
+your default, and so do the spec writer, the planner, the verifier and the branch namer. A resumed agent keeps the
+model it was started with.
 
 **Coming from 0.19 or earlier?** This is a new product. The `/factree:build`, `/factree:review`, `/factree:ui` and
 `/factree:init` commands and the companion page are gone: the app builds, verifies and opens the pull request. The
@@ -227,7 +232,8 @@ instead: its `design.md` and `tasks.md` are used as the plan, each line `questio
 files its task touches; a task whose name contains `[fail]` fails until retried, and two whose names contain
 `[clash]` do not combine. The scripted branch namer reads lines like "Name branches `feature/<description>`"; set
 `FACTREE_FAKE_NAMING` to its report as JSON (`{"type":"fix","claude_rule":"work/{id}"}`), or to `fail`, to script it.
-`FACTREE_FAKE_STEP_MS` sets the pause between steps.
+`FACTREE_FAKE_STEP_MS` sets the pause between steps. A scripted agent reports the model it was given, or `fake-model`
+when it was given none.
 
 ## Layout
 

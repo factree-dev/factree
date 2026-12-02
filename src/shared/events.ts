@@ -118,6 +118,8 @@ export type FactoryOnlyEvent =
         /** For a build lane that builds one task of a plan: the task, and which build of the spec it belongs to. */
         taskId?: string;
         buildNo?: number;
+        /** The model asked for; absent means the person's Claude Code default. The one that ran is in `session.started`. */
+        model?: string;
       };
     }
   /**
