@@ -1,8 +1,9 @@
 // Where a lane's shell commands may write. The file tools are held by `beforeEdit`; this is what the
 // operating system's sandbox is told, so a command cannot go where an edit could not.
 
-import { readdir } from 'node:fs/promises';
+import { lstat, readdir, readlink, realpath } from 'node:fs/promises';
 import path from 'node:path';
+import type { Tree } from '../../shared/work.ts';
 import { git } from '../git/repo.ts';
 
 /** How many levels down, from the top of the checkout, entries that do not exist yet are protected too. */
@@ -14,15 +15,68 @@ const GUARDED_LEVELS = 2;
  */
 export async function confinement(repoRoot: string, inPlace: string | undefined): Promise<{ writable: string[]; protected: string[] }> {
   if (!inPlace) return { writable: [path.resolve(repoRoot, await git(repoRoot, 'rev-parse', '--git-common-dir'))], protected: [] };
+  return { writable: [], protected: await besideTheWay(repoRoot, inPlace) };
+}
+
+/**
+ * The same for a lane's folder in a multi-repo workspace: the git directories of the repos it has a branch in, so
+ * that it can commit there. A lane with a repo of its own runs inside it, and everything beside that repo is protected.
+ */
+export async function folderConfinement(folder: string, trees: Tree[], repo: string | undefined): Promise<{ writable: string[]; protected: string[] }> {
+  // A repo that left the workspace before the folder was laid out has no worktree in it.
+  const laidOut = new Set(await entriesOf(folder));
+  const branched = trees.filter((tree) => tree.branch !== '' && laidOut.has(tree.repo));
+  return {
+    writable: await Promise.all(branched.map(async ({ dir }) => path.resolve(dir, await git(dir, 'rev-parse', '--git-common-dir')))),
+    protected: repo ? await besideTheWay(folder, repo) : [],
+  };
+}
+
+/** Everything beside the way from `top` down to the folder `way` below it. */
+async function besideTheWay(top: string, way: string): Promise<string[]> {
   const beside: string[] = [];
-  let folder = repoRoot;
-  for (const [level, name] of path.normalize(inPlace).split(path.sep).filter(Boolean).entries()) {
+  let folder = top;
+  for (const [level, name] of path.normalize(way).split(path.sep).filter(Boolean).entries()) {
     for (const entry of await entriesOf(folder)) if (entry !== name) beside.push(path.join(folder, entry));
     // The listing misses what is created later. Only the macOS sandbox takes patterns for writes.
     if (process.platform === 'darwin' && level < GUARDED_LEVELS) beside.push(...everyOtherName(folder, name));
     folder = path.join(folder, name);
   }
-  return { writable: [], protected: beside };
+  return beside;
+}
+
+/**
+ * Why a lane of a multi-repo workspace may not change this file, or null when it may: below the root folder it
+ * changes only the repos it has a branch in. What counts is where the write would land, so links are followed.
+ */
+export async function outsideItsRepos(root: string, trees: Tree[], file: string): Promise<string | null> {
+  const branched = trees.filter((tree) => tree.branch !== '');
+  const names = branched.map((tree) => tree.repo).join(', ');
+  const target = await landing(file);
+  if (target === null) return `${file} cannot be followed to where it leads. Change files in ${names} only.`;
+  for (const tree of branched) if (isUnder(target, await realpath(tree.dir).catch(() => tree.dir))) return null;
+  if (!isUnder(target, await realpath(root))) return null;
+  return branched.length === 1
+    ? `This session changes files in ${names} only, and ${file} is outside it. The rest is there to read.`
+    : `This session changes files inside the repos of its own folder only (${names}), and ${file} is in none of them.`;
+}
+
+const isUnder = (target: string, folder: string): boolean => target.startsWith(folder + path.sep);
+
+const LINKS_MAX = 40;
+
+/** Where a write to `file` would land, whether or not it exists yet. Null when that cannot be told. */
+async function landing(file: string, links = 0): Promise<string | null> {
+  try {
+    return await realpath(file);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || links > LINKS_MAX) return null;
+  }
+  // A link to something that is not there yet: writing to it makes the thing it names.
+  const isLink = await lstat(file).then((entry) => entry.isSymbolicLink(), () => false);
+  const folder = await landing(path.dirname(file), links);
+  if (folder === null) return null;
+  return isLink ? landing(path.resolve(folder, await readlink(file)), links + 1) : path.join(folder, path.basename(file));
 }
 
 /** A folder that does not exist yet has nothing in it to protect. Any other failure must not pass for an empty one. */
