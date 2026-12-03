@@ -10,12 +10,12 @@ import { SessionDock, type DockShared } from '../components/SessionDock.tsx';
 import { TaskRow } from '../components/TaskRow.tsx';
 import { NO_SESSION, noSessionForTask } from '../dock.ts';
 import { useKeys, useNow } from '../hooks.ts';
-import { buildStanding, soloOf, wholeBuild } from '../standing.ts';
+import { branchesOf, buildStanding, isOffered, pullRequests, soloOf, unopened, wholeBuild } from '../standing.ts';
 import styles from './BuildStep.module.css';
 
 /**
- * Step 3. Build: one agent per task of the plan, each in its own copy of the repo, their work combined
- * into one build. Below them, any single-agent fix sent back from Verify. The selected row's agent is
+ * Step 3. Build: one agent per task of the plan, each in its own copy of the repo (or of every repo), their work
+ * combined into one build. Below them, any single-agent fix sent back from Verify. The selected row's agent is
  * the one in the session dock.
  */
 export function BuildStep({ spec, lanes, dock }: { spec: SpecView; lanes: LaneView[]; dock: DockShared }) {
@@ -42,13 +42,19 @@ export function BuildStep({ spec, lanes, dock }: { spec: SpecView; lanes: LaneVi
   const whole = wholeBuild(spec, lanes);
   const { passed, total } = score(spec);
   const proved = total > 0 && passed === total && !spec.verifying;
+  const several = spec.plan?.tasks.some((each) => each.repo) ?? false;
+  const copy = several ? 'each in its own copy of every repo and changing one of them' : 'each in its own copy of the repo';
+  const opens = several ? 'a pull request opens by itself in each repo the build changed' : 'a pull request opens by itself';
+  const { lines } = pullRequests(spec);
+  const opened = `${lines.length === 1 ? `pull request ${lines[0]!.name} is open for it. Merging it` : `pull requests ${lines.map((line) => line.name).join(', ')} are open for it. Merging them`} there is yours.`;
+  const whyNone = [...(spec.prSkipped ? [spec.prSkipped] : []), ...spec.prFailures.map(({ repo, reason }) => `${repo}: ${reason}`)].join('; ');
   /** Where a build that is not in the person's branch can be found, and how it gets there: Factree merges nothing. */
-  const reach = (lane: { branch: string }) =>
-    spec.pr
-      ? `Every scenario is proved and pull request #${spec.pr.number} is open for it. Merging it there is yours.`
+  const reach = (lane: LaneView) =>
+    isOffered(spec)
+      ? [`Every scenario is proved and ${opened}`, ...unopened(spec)].join(' ')
       : proved
-        ? `Every scenario is proved, but no pull request was opened${spec.prSkipped ? `: ${spec.prSkipped}` : ''}. The build is on the branch ${lane.branch || 'of its worktree'}: merge that branch yourself.`
-        : `Not in your branch yet: it is on ${lane.branch || 'its own branch'}. When every scenario is proved, a pull request opens by itself.`;
+        ? `Every scenario is proved, but no pull request was opened${whyNone && `: ${whyNone}`}. The build is on ${lane.repos ? `${branchesOf(lane)}: merge it` : `the branch ${lane.branch || 'of its worktree'}: merge that branch`} yourself.`
+        : `Not in your branch yet: it is on ${branchesOf(lane) || 'its own branch'}. When every scenario is proved, ${opens}.`;
   const specHref = `#/spec/${encodeURIComponent(spec.id)}`;
 
   const step = (delta: number) => {
@@ -82,13 +88,13 @@ export function BuildStep({ spec, lanes, dock }: { spec: SpecView; lanes: LaneVi
         : planning
           ? 'A planner is splitting the spec into tasks. When its plan is ready, the build agents start by themselves.'
           : planIsReady(spec)
-            ? 'The plan is ready. One agent per task starts by itself, each in its own copy of the repo. Your checkout is not touched.'
+            ? `The plan is ready. One agent per task starts by itself, ${copy}. Your checkout is not touched.`
             : 'Waits for a plan. A plan splits the spec into tasks; the build agents then start by themselves.'
       : whole
-        ? `Every task's work is combined on ${whole.branch || 'one branch'}. ${
-            whole.closed === 'merged' ? 'Merged into your branch.' : whole.closed === 'discarded' ? 'Discarded.' : spec.pr || proved ? reach(whole) : 'The verifier started by itself. When every scenario is proved, a pull request opens by itself. Not in your branch yet.'
+        ? `Every task's work is combined on ${branchesOf(whole) || 'one branch'}. ${
+            whole.closed === 'merged' ? 'Merged into your branch.' : whole.closed === 'discarded' ? 'Discarded.' : isOffered(spec) || proved ? reach(whole) : `The verifier started by itself. When every scenario is proved, ${opens}. Not in your branch yet.`
           }`
-        : 'Started by the plan, by itself. One agent per task, each in its own copy of the repo: a task starts when the tasks it depends on have landed and no running task touches the same files. When the last one lands, their work is one build and the verifier starts once. A failed or stopped task can be retried (R) without redoing the others.';
+        : `Started by the plan, by itself. One agent per task, ${copy}: a task starts when the tasks it depends on have landed and no running task touches the same files. When the last one lands, their work is one build and the verifier starts once. A failed or stopped task can be retried (R) without redoing the others.`;
 
   const retryable = task && (task.status === 'failed' || task.status === 'stopped') ? task : undefined;
   return (

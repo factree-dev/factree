@@ -3,7 +3,9 @@
 
 import { isBuilding, isBuilt, isPlanning, planFailed, planIsCurrent, tally, turns } from '../shared/build.ts';
 import { isLive, lanesOfSpec, type LaneView } from '../shared/lanes.ts';
+import { mergeOrder } from '../shared/merge-order.ts';
 import { isApproved, score, type BuildView, type SpecView, type TaskView } from '../shared/specs.ts';
+import { workOf } from '../shared/work.ts';
 
 export interface StationStanding {
   key: string;
@@ -23,6 +25,7 @@ const OFF = 'var(--line)';
 type Words = [text: string, color: string];
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+const listed = (names: string[]): string => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 /** The Plan step: who is planning, or what the plan they left is good for. */
 export function planStanding(spec: SpecView, lanes: LaneView[]): Words {
@@ -97,6 +100,49 @@ export function taskStanding(build: BuildView, task: TaskView, lanes: LaneView[]
   }
 }
 
+export interface PullRequestLine {
+  /** "#9" in a single repo, "backend #12" among several. */
+  name: string;
+  url: string;
+  /** The names of the pull requests to merge before it. */
+  after: string[];
+}
+
+/** The spec's pull requests, the newest in each repo, in the order to merge them, and what to merge together. */
+export function pullRequests(spec: SpecView): { lines: PullRequestLine[]; together: string[] } {
+  const { order, circles } = mergeOrder(spec.build?.tasks ?? [], spec.prs.map((pr) => pr.repo));
+  const prOf = (repo: string) => spec.prs.find((pr) => pr.repo === repo)!;
+  const nameOf = (repo: string) => `${repo} #${prOf(repo).number}`.trim();
+  // Those of its own circle are merged with it, not before it.
+  const apart = (repo: string, other: string) => !circles.some((circle) => circle.includes(repo) && circle.includes(other));
+  const lines = order.map(({ repo, after }) => ({ name: nameOf(repo), url: prOf(repo).url, after: after.filter((other) => apart(repo, other)).map(nameOf) }));
+  return { lines, together: circles.map((circle) => `${listed(circle)} depend on each other: merge them together`) };
+}
+
+/**
+ * Whether the spec's pull requests offer its proved build. Among several repos, "none was opened" also stands when
+ * there are older ones, which then offer an older build.
+ */
+export const isOffered = (spec: SpecView): boolean => spec.prs.length > 0 && (spec.prSkipped === undefined || spec.prs.every((pr) => pr.repo === ''));
+
+/** For each repo whose own pull request did not open: that, and why. */
+export const unopened = (spec: SpecView): string[] =>
+  spec.prFailures.map(({ repo, reason }) => `The pull request in ${repo} ${spec.prs.some((pr) => pr.repo === repo) ? 'was not updated' : 'did not open'}: ${reason}.`);
+
+/** The pull requests in a word or two: "PR #9", "PR backend #12", "2 PRs · 1 failed". */
+function prWords(spec: SpecView): string {
+  const { lines } = pullRequests(spec);
+  const failed = spec.prFailures.length;
+  return `${lines.length === 1 ? `PR ${lines[0]!.name}` : `${lines.length} PRs`}${failed > 0 ? ` · ${failed} failed` : ''}`;
+}
+
+/** Where a build's work is: its branch, or among several repos "factree/a in backend and factree/b in frontend". */
+export function branchesOf(lane: LaneView): string {
+  if (lane.repos === undefined) return lane.branch;
+  const work = workOf(lane);
+  return listed([...new Set(work.map(({ branch }) => branch))].map((branch) => `${branch} in ${listed(work.filter((each) => each.branch === branch).map((each) => each.repo))}`));
+}
+
 export function standing(spec: SpecView, lanes: LaneView[]): StationStanding[] {
   const id = encodeURIComponent(spec.id);
   const { passed, failed, total } = score(spec);
@@ -111,7 +157,7 @@ export function standing(spec: SpecView, lanes: LaneView[]): StationStanding[] {
     : failed > 0
       ? [`${passed}/${total} · ${failed} red`, RED]
       : proved
-        ? [`${passed}/${total} proved${spec.pr ? ` · PR #${spec.pr.number}` : ''}`, LIME]
+        ? [`${passed}/${total} proved${isOffered(spec) ? ` · ${prWords(spec)}` : ''}`, LIME]
         : spec.run > 0
           ? [`${passed}/${total} proved`, AMBER]
           : ['runs when the build lands', OFF];
@@ -191,7 +237,7 @@ export function nextMove(spec: SpecView, lanes: LaneView[]): Move {
   if (total === 0 || passed < total) return { group: 'you', hint: 'verify', href: `${base}/verify` };
   const verified = lanes.find((lane) => lane.id === spec.verifiedLaneId);
   // Proved and up for review: what is left happens on GitHub.
-  if (verified && !verified.closed && spec.pr) return { group: 'done', hint: `PR #${spec.pr.number}`, href: `${base}/verify` };
+  if (verified && !verified.closed && isOffered(spec)) return { group: 'done', hint: prWords(spec), href: `${base}/verify` };
   // Proved with no pull request: nothing here can clear it. The Build step names the branch that holds it.
   if (verified && !verified.closed) return { group: 'done', hint: 'proved · no PR', href: `${base}/build` };
   return { group: 'done', hint: verified?.closed ?? 'proved', href: base };
