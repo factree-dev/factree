@@ -49,18 +49,15 @@ interface RuleFile {
 export class Namer {
   private closed = false;
 
-  constructor(
-    private readonly lanes: LaneService,
-    private readonly repoRoot: string,
-  ) {}
+  constructor(private readonly lanes: LaneService) {}
 
   /** The factory is shutting down: from here no agent is started, so a pull request being opened is not held up. */
   close(): void {
     this.closed = true;
   }
 
-  /** Resolves when the agent has ended: with what it reported, or null when it reported nothing. Never rejects. */
-  async ask(spec: SpecView, from: string): Promise<NamingReport | null> {
+  /** `repoRoot` is the checkout whose rules count. Resolves when the agent has ended: with what it reported, or null when it reported nothing. Never rejects. */
+  async ask(spec: SpecView, from: string, repoRoot: string): Promise<NamingReport | null> {
     let reported: NamingReport | null = null;
     const report: SessionTool = {
       name: NAMING_TOOL,
@@ -79,7 +76,7 @@ export class Namer {
     };
     if (this.closed) return null;
     try {
-      const laneId = await this.lanes.start(namingPrompt(spec, await this.ruleFiles()), {
+      const laneId = await this.lanes.start(namingPrompt(spec, await this.ruleFiles(repoRoot)), {
         role: 'name',
         title: `Name the branch · ${specKey(spec.id)}`,
         specId: spec.id,
@@ -97,9 +94,9 @@ export class Namer {
   }
 
   /** The rule files as they are in the checkout now. */
-  private async ruleFiles(): Promise<RuleFile[]> {
+  private async ruleFiles(repoRoot: string): Promise<RuleFile[]> {
     const files = await Promise.all(
-      RULE_FIELDS.flatMap((field) => RULE_FILES[field].map(async (name) => ({ field, name, text: await readFile(path.join(this.repoRoot, name), 'utf8').catch(() => '') }))),
+      RULE_FIELDS.flatMap((field) => RULE_FILES[field].map(async (name) => ({ field, name, text: await readFile(path.join(repoRoot, name), 'utf8').catch(() => '') }))),
     );
     return files.filter((file) => file.text.trim() !== '');
   }

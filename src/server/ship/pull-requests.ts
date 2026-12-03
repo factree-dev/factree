@@ -11,6 +11,7 @@ import { pushedBranches } from '../../shared/pushed.ts';
 import { projectSpecs, score, type SpecView } from '../../shared/specs.ts';
 import type { EventLog } from '../eventlog/store.ts';
 import { git } from '../git/repo.ts';
+import type { Workspace } from '../git/workspace.ts';
 import { parseSpec } from '../specs/parse.ts';
 import { branchName } from './branch-name.ts';
 import { freeBranch, isOwn, originHeads, type Heads } from './free-branch.ts';
@@ -28,7 +29,7 @@ const PUSH_ATTEMPTS = 3;
 export class PullRequests {
   constructor(
     private readonly log: EventLog,
-    private readonly repoRoot: string,
+    private readonly workspace: Workspace,
     private readonly namer: Namer,
     private readonly cli: Gh = gh,
   ) {}
@@ -61,26 +62,26 @@ export class PullRequests {
     if (!proved) return;
     const { built } = proved;
     let { spec } = proved;
-    if ((await git(this.repoRoot, 'remote').catch(() => '')).split('\n').indexOf('origin') === -1) return this.skip(specId, 'this repo has no remote called origin');
-    const base = await git(this.repoRoot, 'branch', '--show-current');
+    if ((await git(this.workspace.root, 'remote').catch(() => '')).split('\n').indexOf('origin') === -1) return this.skip(specId, 'this repo has no remote called origin');
+    const base = await git(this.workspace.root, 'branch', '--show-current');
     if (base === '') return this.skip(specId, 'your checkout is not on a branch, so there is no base to open it against');
-    if ((await git(this.repoRoot, 'ls-remote', '--heads', 'origin', base)) === '') return this.skip(specId, `origin has no branch ${base} to open it against; push ${base} first`);
+    if ((await git(this.workspace.root, 'ls-remote', '--heads', 'origin', base)) === '') return this.skip(specId, `origin has no branch ${base} to open it against; push ${base} first`);
 
     const open = await this.openPullRequest(spec);
     let wanted = '';
     if (!open) {
-      const report = await this.namer.ask(spec, built.branch);
+      const report = await this.namer.ask(spec, built.branch, this.workspace.root);
       // The agent took a while. Only the build that is still the proved one is offered.
       const now = this.proved(specId, spec.verifyLaneId);
       if (!now) return;
       spec = now.spec;
-      wanted = await branchName(this.repoRoot, { id: spec.id, sources: sourcesOf(spec) }, report, this.cli);
+      wanted = await branchName(this.workspace.root, { id: spec.id, sources: sourcesOf(spec) }, report, this.cli);
     }
 
-    const head = await this.push(spec.id, built, async (heads) => open?.branch ?? freeBranch(this.repoRoot, heads, wanted, pushedBranches(this.log.since(0), spec.id)));
+    const head = await this.push(spec.id, built, async (heads) => open?.branch ?? freeBranch(this.workspace.root, heads, wanted, pushedBranches(this.log.since(0), spec.id)));
     let pr: { number: number; url: string } | undefined = open;
     if (!pr) {
-      const printed = await this.cli(['pr', 'create', '--base', base, '--head', head, '--title', prTitle(spec), '--body', prBody(spec)], this.repoRoot);
+      const printed = await this.cli(['pr', 'create', '--base', base, '--head', head, '--title', prTitle(spec), '--body', prBody(spec)], this.workspace.root);
       const url = printed.split('\n').reverse().find((line) => /^https?:\/\//.test(line.trim()))?.trim() ?? '';
       pr = { url, number: Number(/\/pull\/(\d+)/.exec(url)?.[1] ?? 0) };
     }
@@ -108,13 +109,13 @@ export class PullRequests {
   private async openPullRequest(spec: SpecView): Promise<{ number: number; url: string; branch: string } | undefined> {
     const pushed = pushedBranches(this.log.since(0), spec.id);
     for (const branch of new Set(pushed.map((entry) => entry.branch))) {
-      const listed = await this.cli(['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,url,isCrossRepository'], this.repoRoot);
+      const listed = await this.cli(['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,url,isCrossRepository'], this.workspace.root);
       const open = (JSON.parse(listed || '[]') as { number: number; url: string; isCrossRepository?: boolean }[]).find((pr) => !pr.isCrossRepository);
       if (!open) continue;
       // The one this spec last had stays its own whatever was pushed to it since. Any other may be a person's, from
       // a name they reused: then what is on the branch decides, where the log says what Factree pushed there.
       const known = open.number === spec.pr?.number || pushed.some((entry) => entry.branch === branch && entry.commit === undefined);
-      if (known || (await isOwn(this.repoRoot, await originHeads(this.repoRoot), branch, pushed))) return { number: open.number, url: open.url, branch };
+      if (known || (await isOwn(this.workspace.root, await originHeads(this.workspace.root), branch, pushed))) return { number: open.number, url: open.url, branch };
     }
     return undefined;
   }
@@ -124,17 +125,17 @@ export class PullRequests {
    * on `origin`: when a branch appears or moves in between it is refused, and the choice is made again.
    */
   private async push(specId: string, built: LaneView, choose: (heads: Heads) => Promise<string>): Promise<string> {
-    const commit = await git(this.repoRoot, 'rev-parse', '--verify', `refs/heads/${built.branch}^{commit}`);
+    const commit = await git(this.workspace.root, 'rev-parse', '--verify', `refs/heads/${built.branch}^{commit}`);
     let refused: { lease: string; error: unknown } | undefined;
     for (let attempt = 1; attempt <= PUSH_ATTEMPTS; attempt++) {
-      const heads = await originHeads(this.repoRoot);
+      const heads = await originHeads(this.workspace.root);
       const branch = await choose(heads);
       const lease = `refs/heads/${branch}:${heads.get(branch) ?? ''}`;
       if (lease === refused?.lease) break; // nothing moved on origin, so it was refused for another reason
       // Before the push: one that succeeds just before a crash must still be known as Factree's.
       this.log.append(specSubject(specId), { type: 'branch.pushing', data: { laneId: built.id, branch, commit } });
       try {
-        await git(this.repoRoot, 'push', `--force-with-lease=${lease}`, 'origin', `${commit}:refs/heads/${branch}`);
+        await git(this.workspace.root, 'push', `--force-with-lease=${lease}`, 'origin', `${commit}:refs/heads/${branch}`);
         return branch;
       } catch (error) {
         refused = { lease, error };

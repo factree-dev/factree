@@ -1,7 +1,7 @@
 // Projection: event log -> lanes. Pure, shared by server and UI, so any prefix of
 // the log can be folded into the screen as it looked then (replay).
 
-import type { DiffStat, FactoryEvent, LaneRole } from './events.ts';
+import type { DiffStat, FactoryEvent, LaneRepo, LaneRole, RepoWork } from './events.ts';
 import { specFile } from './home.ts';
 
 export type LaneState = 'queued' | 'starting' | 'running' | 'needs-you' | 'paused' | 'landed' | 'failed' | 'stopped' | 'interrupted';
@@ -56,6 +56,8 @@ export interface LaneView {
   prompt: string;
   worktree: string;
   branch: string;
+  /** The commit it started from: in a multi-repo workspace its task repo's, or ''. */
+  baseRef: string;
   runtime: string;
   role: LaneRole;
   specId?: string;
@@ -64,6 +66,11 @@ export interface LaneView {
   /** For a build lane that builds one task of a plan: the task, and which build of the spec it belongs to. */
   taskId?: string;
   buildNo?: number;
+  /** In a multi-repo workspace: the one repo a task lane may change, and every repo of the lane's folder. */
+  repo?: string;
+  repos?: LaneRepo[];
+  /** Once combined in a multi-repo workspace: the branch that holds the build so far, in each repo it has work in. */
+  work?: RepoWork[];
   /** Files this lane has changed, as last measured. */
   changed: string[];
   /** What became of a finished lane's branch. */
@@ -158,7 +165,7 @@ export const workedMs = (lane: LaneView, now: number): number => {
 };
 
 function createLane(event: Extract<FactoryEvent, { type: 'lane.created' }>): LaneView {
-  const { n, title, prompt, worktree, branch, runtime, ports, specId } = event.data;
+  const { n, title, prompt, worktree, branch, baseRef, runtime, ports, specId } = event.data;
   return {
     id: event.laneId,
     n,
@@ -166,12 +173,15 @@ function createLane(event: Extract<FactoryEvent, { type: 'lane.created' }>): Lan
     prompt,
     worktree,
     branch,
+    baseRef,
     runtime,
     role: event.data.role ?? 'build',
     specId,
     verifies: event.data.verifies,
     taskId: event.data.taskId,
     buildNo: event.data.buildNo,
+    repo: event.data.repo,
+    repos: event.data.repos,
     changed: [],
     state: 'starting',
     log: 'starting session in a fresh worktree',
@@ -205,6 +215,8 @@ function reduceLane(lane: LaneView, event: FactoryEvent, all: LaneView[]): LaneV
       return say({ ...lane, closed: 'merged' }, line(event, 'info', `merged into ${event.data.into}`));
     case 'lane.discarded':
       return say({ ...lane, closed: 'discarded' }, line(event, 'info', 'discarded · worktree and branch removed'));
+    case 'task.combined':
+      return event.data.work ? { ...lane, work: event.data.work } : lane;
     case 'scenario.checking':
       return say(lane, line(event, 'tool', `checking ${event.data.scenarioId}`));
     case 'scenario.verdict':

@@ -1,4 +1,4 @@
-// Composition root: wires the log, the lanes and the HTTP server for one repo.
+// Composition root: wires the log, the lanes and the HTTP server for one workspace.
 
 import { mkdir } from 'node:fs/promises';
 import type { Server } from 'node:http';
@@ -6,6 +6,7 @@ import path from 'node:path';
 import { HOME_DIR } from '../shared/home.ts';
 import { EventLog } from './eventlog/store.ts';
 import { excludeLocally, git, headCommit } from './git/repo.ts';
+import { findWorkspace, NO_WORKSPACE } from './git/workspace.ts';
 import { createHttpServer } from './http/server.ts';
 import { Landing } from './lanes/landing.ts';
 import { LaneService } from './lanes/service.ts';
@@ -24,6 +25,7 @@ import { Verifier } from './verify/verifier.ts';
 import type { Runtime } from './runtime/runtime.ts';
 
 export interface AppOptions {
+  /** The folder served: a git repo, or a folder with git repos directly below it. */
   repoRoot: string;
   runtime: Runtime;
   permissionMode: string;
@@ -48,33 +50,38 @@ export interface App {
 }
 
 export async function createApp(options: AppOptions): Promise<App> {
-  const home = path.join(options.repoRoot, HOME_DIR);
+  const workspace = await findWorkspace(options.repoRoot);
+  if (!workspace) throw new Error(NO_WORKSPACE);
+  const { root } = workspace;
+  const home = path.join(root, HOME_DIR);
   await mkdir(home, { recursive: true });
-  await excludeLocally(options.repoRoot, `${HOME_DIR}/`);
+  // A folder above the repos is in no repo, so there is nothing to keep `.factree/` out of.
+  if (!workspace.multi) await excludeLocally(root, `${HOME_DIR}/`);
 
   const maxLanes = options.maxLanes ?? 6;
   const log = new EventLog(path.join(home, 'events.db'));
   const lanes = new LaneService({
     log,
     runtime: options.runtime,
-    repoRoot: options.repoRoot,
+    repoRoot: root,
+    workspace,
     home,
-    baseRef: () => headCommit(options.repoRoot),
+    baseRef: () => headCommit(root),
     maxLanes,
     askBeforeCommands: options.askBeforeCommands,
   });
   lanes.recoverInterrupted();
-  const person = (await git(options.repoRoot, 'config', 'user.name').catch(() => '')) || 'you';
+  const person = (await git(root, 'config', 'user.name').catch(() => '')) || 'you';
   const verifier = new Verifier(log, lanes, home);
-  const planner = new Planner(log, lanes, options.repoRoot, person);
-  const tasks = new TaskBuilds(log, lanes, taskBrief);
+  const planner = new Planner(log, lanes, workspace, person);
+  const tasks = new TaskBuilds(log, lanes, taskBrief, workspace);
   const approvals = new Approvals(log);
   const builds = new SpecBuilds(log, lanes, planner, tasks, approvals, person);
-  const specs = new SpecWatcher(log, options.repoRoot);
+  const specs = new SpecWatcher(log, root);
   const flow = new Flow(log, specs, approvals, planner);
   const unwatch = [verifier.watch(), planner.watch(), tasks.watch(), builds.watch(), flow.watch()];
-  const namer = new Namer(lanes, options.repoRoot);
-  const pullRequests = options.pullRequests === false ? null : new PullRequests(log, options.repoRoot, namer, options.pullRequests);
+  const namer = new Namer(lanes);
+  const pullRequests = options.pullRequests === false ? null : new PullRequests(log, workspace, namer, options.pullRequests);
   if (pullRequests) unwatch.push(pullRequests.watch());
   await specs.start();
   await tasks.resume();
@@ -82,22 +89,23 @@ export async function createApp(options: AppOptions): Promise<App> {
   const server = createHttpServer({
     log,
     lanes,
-    landing: new Landing(log, options.repoRoot),
+    landing: new Landing(log, workspace),
     builds,
     flow,
-    deleter: new SpecDeleter(log, lanes, specs, options.repoRoot),
+    deleter: new SpecDeleter(log, lanes, specs, workspace),
     approver: person,
-    writer: new SpecWriter(log, lanes, options.repoRoot),
+    writer: new SpecWriter(log, lanes, root),
     verifier,
     webRoot: options.webRoot,
     devOrigin: options.devOrigin,
-    meta: {
-      repo: path.basename(options.repoRoot),
-      root: options.repoRoot,
+    meta: async () => ({
+      repo: path.basename(root),
+      root,
+      repos: workspace.multi ? (await workspace.repos()).map((repo) => repo.name) : null,
       runtime: options.runtime.name,
       permissionMode: options.permissionMode,
       maxLanes,
-    },
+    }),
   });
 
   return {

@@ -11,6 +11,7 @@ import { isPlanning, planCanResume } from '../../shared/build.ts';
 import { isLive, projectLine } from '../../shared/lanes.ts';
 import { isApproved, projectSpecs, type SpecView } from '../../shared/specs.ts';
 import type { EventLog } from '../eventlog/store.ts';
+import type { Workspace } from '../git/workspace.ts';
 import { LaneError } from '../lanes/errors.ts';
 import type { LaneService } from '../lanes/service.ts';
 import type { SessionTool } from '../runtime/runtime.ts';
@@ -50,7 +51,7 @@ export class Planner {
   constructor(
     private readonly log: EventLog,
     private readonly lanes: LaneService,
-    private readonly repoRoot: string,
+    private readonly workspace: Workspace,
     /** Who answers the planner's questions: the repo's git user. */
     private readonly person: string,
   ) {}
@@ -213,7 +214,7 @@ export class Planner {
 
   /** An answer the planner left out of the design is added to it: what a person decided is never lost. */
   private async recordAnswers(planning: Planning): Promise<void> {
-    const file = path.join(this.repoRoot, specFile(planning.specId, DESIGN_FILE));
+    const file = path.join(this.workspace.root, specFile(planning.specId, DESIGN_FILE));
     let design = await readFile(file, 'utf8').catch(() => null);
     if (design === null) return;
     let changed = false;
@@ -226,11 +227,11 @@ export class Planner {
   }
 
   private async readFiles(specId: string) {
-    const read = (name: string) => readFile(path.join(this.repoRoot, specFile(specId, name)), 'utf8').catch(() => null);
+    const read = (name: string) => readFile(path.join(this.workspace.root, specFile(specId, name)), 'utf8').catch(() => null);
     return parsePlan(await read(DESIGN_FILE), await read(TASKS_FILE));
   }
 
   private problemOf(plan: ReturnType<typeof parsePlan>, spec: SpecView): string | null {
-    return planProblem(plan, spec.scenarios.map((scenario) => scenario.id), (file) => existsSync(path.join(this.repoRoot, file)));
+    return planProblem(plan, spec.scenarios.map((scenario) => scenario.id), (file) => existsSync(path.join(this.workspace.root, file)));
   }
 }

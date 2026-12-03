@@ -9,16 +9,18 @@ export interface PushedBranch {
 }
 
 /**
- * Every push for the spec, newest first; a branch pushed twice is there twice, once per commit. The oldest is
- * `factree/<specId>`, the name every spec's branch once had. A deleted spec's branches are not those of a new
+ * Every push for the spec in one repo (the only one, when not named), newest first; a branch pushed twice is there twice, once per commit. The oldest is
+ * `factree/<specId>`, the name every spec's branch once had;
+ * a repo of a multi-repo workspace never had it, so there a branch of that name is somebody else's. A deleted spec's branches are not those of a new
  * spec with the same id.
  */
-export function pushedBranches(events: Iterable<FactoryEvent>, specId: string): PushedBranch[] {
+export function pushedBranches(events: Iterable<FactoryEvent>, specId: string, repo = ''): PushedBranch[] {
   const subject = specSubject(specId);
-  let pushed: PushedBranch[] = [{ branch: `factree/${specId}` }];
+  let pushed: PushedBranch[] = repo === '' ? [{ branch: `factree/${specId}` }] : [];
   for (const event of events) {
     if (event.type === 'spec.deleted' && event.data.specId === specId) pushed = [];
     if (event.laneId !== subject) continue;
+    if ((event.type === 'branch.pushing' || event.type === 'pr.opened') && (event.data.repo ?? '') !== repo) continue;
     if (event.type === 'branch.pushing') {
       const { branch, commit } = event.data;
       // The logged commit says more than an entry without one.

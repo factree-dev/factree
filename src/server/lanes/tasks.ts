@@ -8,6 +8,7 @@ import { isLive, projectLine, type LaneView } from '../../shared/lanes.ts';
 import { projectSpecs, type BuildView, type SpecView, type TaskView } from '../../shared/specs.ts';
 import type { EventLog } from '../eventlog/store.ts';
 import { mergeOrConflicts } from '../git/repo.ts';
+import type { Workspace } from '../git/workspace.ts';
 import { LaneError } from './errors.ts';
 import type { LaneService } from './service.ts';
 
@@ -22,6 +23,7 @@ export class TaskBuilds {
     private readonly log: EventLog,
     private readonly lanes: LaneService,
     private readonly brief: TaskBrief,
+    private readonly workspace: Workspace,
   ) {}
 
   /** Follow every task lane to its end: combine what landed, then start what was waiting for it. Returns the unsubscribe. */

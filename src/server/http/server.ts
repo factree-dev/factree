@@ -13,8 +13,11 @@ import { streamEvents } from './sse.ts';
 import { serveStatic } from './static.ts';
 
 export interface Meta {
+  /** The name of the folder served. */
   repo: string;
   root: string;
+  /** The repos below it, or null when it is one repo itself. */
+  repos: string[] | null;
   runtime: string;
   permissionMode: string;
   maxLanes: number;
@@ -31,7 +34,8 @@ export interface HttpOptions {
   approver: string;
   writer: SpecWriter;
   verifier: Verifier;
-  meta: Meta;
+  /** Worked out per request: a repo may have come or gone. */
+  meta: () => Promise<Meta>;
   webRoot: string;
   /** Extra origin allowed to call the API (the Vite dev server). */
   devOrigin?: string;
@@ -70,7 +74,7 @@ async function handle(options: HttpOptions, request: IncomingMessage, response: 
   }
 
   const route = `${method} ${url.pathname}`;
-  if (route === 'GET /api/meta') return json(response, 200, options.meta);
+  if (route === 'GET /api/meta') return json(response, 200, await options.meta());
   if (route === 'GET /api/events') return streamEvents(options.log, request, response, url);
   if (route === 'POST /api/lanes') {
     const body = await readJson(request);

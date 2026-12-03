@@ -10,6 +10,7 @@ import type { DiffStat, LaneOutcome, LaneRole, RuntimeEvent } from '../../shared
 import { isLive, projectLine } from '../../shared/lanes.ts';
 import type { EventLog } from '../eventlog/store.ts';
 import { addWorktree, commitAll, diffStat, git } from '../git/repo.ts';
+import { singleRepo, type Workspace } from '../git/workspace.ts';
 import type { Runtime, SessionResult, SessionTool } from '../runtime/runtime.ts';
 import { Collisions, type LaneInfo } from './collisions.ts';
 import { confinement } from './confinement.ts';
@@ -112,8 +113,11 @@ interface RunningLane {
 export interface LaneServiceOptions {
   log: EventLog;
   runtime: Runtime;
+  /** The folder served: the repo, or the folder above the repos. */
   repoRoot: string;
-  /** The factory's directory inside the repo (`.factree`). */
+  /** Absent means `repoRoot` alone. */
+  workspace?: Workspace;
+  /** The factory's directory inside that folder (`.factree`). */
   home: string;
   /** Commit new lanes branch from. */
   baseRef: () => Promise<string | null>;
@@ -129,10 +133,12 @@ export class LaneService {
   private readonly diffs = new Map<string, DiffReporter>();
   private readonly slots: Slots;
   private readonly collisions: Collisions;
+  private readonly workspace: Workspace;
   /** Specs that are being deleted: no lane may start for one. */
   private readonly barred = new Set<string>();
 
   constructor(private readonly options: LaneServiceOptions) {
+    this.workspace = options.workspace ?? singleRepo(options.repoRoot);
     this.slots = new Slots(options.maxLanes ?? 6);
     this.collisions = new Collisions(
       options.log,
@@ -156,8 +162,7 @@ export class LaneService {
       if (plan.specId !== undefined && this.barred.has(plan.specId)) throw new LaneError(`${plan.specId} is being deleted.`);
     };
     admit();
-    const baseRef = plan.from ? await git(repoRoot, 'rev-parse', '--verify', `${plan.from}^{commit}`).catch(() => null) : await this.options.baseRef();
-    if (!baseRef) throw new LaneError(plan.from ? `Cannot start from ${plan.from}: it no longer exists.` : 'This repo has no commits yet. Make one, then start a lane.');
+    const baseRef = this.workspace.multi ? await this.rootBase(plan) : await this.commitFor(plan);
 
     // Again, now that nothing more is awaited before the lane exists: a delete may have begun meanwhile.
     admit();
@@ -192,6 +197,20 @@ export class LaneService {
     this.known.set(laneId, { n, worktree: work.worktree, branch: work.branch, signal: lane.controller.signal });
     lane.done = this.run(laneId, lane, work);
     return laneId;
+  }
+
+  /** The commit a lane of a single repo starts from. */
+  private async commitFor(plan: LanePlan): Promise<string> {
+    const commit = plan.from ? await git(this.options.repoRoot, 'rev-parse', '--verify', `${plan.from}^{commit}`).catch(() => null) : await this.options.baseRef();
+    if (!commit) throw new LaneError(plan.from ? `Cannot start from ${plan.from}: it no longer exists.` : 'This repo has no commits yet. Make one, then start a lane.');
+    return commit;
+  }
+
+  /** A lane that works in the root folder above the repos has no commit to start from; it only needs a repo to be there. */
+  private async rootBase(plan: LanePlan): Promise<string> {
+    if ((await this.workspace.repos()).length === 0) throw new LaneError('No repo in this folder has a commit yet. Make one, then start a lane.');
+    if (!plan.inPlace) throw new LaneError('A folder of several repos can be specified and planned here, not built yet.');
+    return '';
   }
 
   /**

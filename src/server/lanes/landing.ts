@@ -4,12 +4,13 @@
 import { projectLine, isLive, type LaneView } from '../../shared/lanes.ts';
 import type { EventLog } from '../eventlog/store.ts';
 import { removeWorktree } from '../git/repo.ts';
+import type { Workspace } from '../git/workspace.ts';
 import { LaneError } from './errors.ts';
 
 export class Landing {
   constructor(
     private readonly log: EventLog,
-    private readonly repoRoot: string,
+    private readonly workspace: Workspace,
   ) {}
 
   /** Remove a finished lane's worktree and branch. Its work is gone unless another branch has it. A task goes with its whole build. */
@@ -17,7 +18,7 @@ export class Landing {
     const lane = this.finished(laneId);
     const siblings = this.siblings(lane);
     for (const each of [lane, ...siblings]) {
-      await removeWorktree(this.repoRoot, each.worktree, each.branch, true);
+      await removeWorktree(this.workspace.root, each.worktree, each.branch, true);
       this.log.append(each.id, { type: 'lane.discarded', data: {} });
     }
   }
@@ -36,7 +37,7 @@ export class Landing {
     if (isLive(lane)) throw new LaneError('That lane is still running. Stop it first.');
     if (lane.closed) throw new LaneError(`That lane was already ${lane.closed}.`);
     // A spec lane works in the user's own checkout: it has no worktree or branch of its own to remove.
-    if (lane.role === 'spec' || lane.worktree === this.repoRoot) throw new LaneError('A spec run has nothing to discard: its spec file is already in your checkout.');
+    if (lane.role === 'spec' || lane.worktree === this.workspace.root) throw new LaneError('A spec run has nothing to discard: its spec file is already in your checkout.');
     return lane;
   }
 }
