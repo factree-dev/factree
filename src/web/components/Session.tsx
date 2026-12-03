@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { isLive, type FeedLine, type LaneView } from '../../shared/lanes.ts';
+import { cwdOf } from '../../shared/work.ts';
 import { interruptLane, stopLane } from '../api.ts';
 import type { Attempt } from '../attempt.ts';
 import { whoOf } from '../dock.ts';
@@ -27,8 +28,9 @@ interface Props {
 export const canResume = (lane: LaneView): boolean =>
   lane.role === 'build' && lane.taskId === undefined && !isLive(lane) && !lane.closed && lane.sessionId !== undefined;
 
+/** A session is found only from the folder it ran in. */
 export const takeOverCommand = (lane: LaneView): string | null =>
-  lane.sessionId ? `cd ${quote(lane.worktree)} && claude --resume ${lane.sessionId}` : null;
+  lane.sessionId ? `cd ${quote(cwdOf(lane))} && claude --resume ${lane.sessionId}` : null;
 
 const canInterrupt = (lane: LaneView): boolean => isLive(lane) && !lane.interrupted && lane.sessionId !== undefined;
 const canTakeOver = (lane: LaneView): boolean => takeOverCommand(lane) !== null && !lane.closed;

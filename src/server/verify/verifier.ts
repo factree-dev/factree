@@ -8,6 +8,7 @@ import path from 'node:path';
 import { isBuilt } from '../../shared/build.ts';
 import { isLive, projectLine } from '../../shared/lanes.ts';
 import { projectSpecs } from '../../shared/specs.ts';
+import { workOf } from '../../shared/work.ts';
 import type { EventLog } from '../eventlog/store.ts';
 import { LaneError } from '../lanes/errors.ts';
 import type { LaneService } from '../lanes/service.ts';
@@ -89,7 +90,8 @@ export class Verifier {
       title: `Verify ${specKey(spec.id)} · run ${spec.run + 1}`,
       specId: spec.id,
       verifies: built.id,
-      from: built.branch,
+      // The whole build, in every repo it has work in.
+      from: workOf(built),
       tools: [report],
       // Every build agent's worktree is fenced off, not only the one whose branch holds the combined build.
       offLimits: [

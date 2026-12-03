@@ -87,6 +87,12 @@
   font-size: 15px;
   font-weight: 600;
 }
+.taskRepo {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--soft);
+}
 .facts {
   margin: 10px 0 0;
   display: flex;

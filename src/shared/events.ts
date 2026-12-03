@@ -15,6 +15,25 @@ export interface PlanTask {
   touches: string[];
   /** Tasks whose work must have landed first. */
   dependsOn: string[];
+  /** The one repo it changes. Absent means the only repo. */
+  repo?: string;
+}
+
+/** One repo of a lane's folder, in a multi-repo workspace. */
+export interface LaneRepo {
+  name: string;
+  /** `''` for a detached worktree: the lane has no branch in this repo. */
+  branch: string;
+  baseRef: string;
+  /** The commit the whole build started from in this repo. */
+  base?: string;
+}
+
+/** The branch that holds a build's combined work in one repo, and the commit the build started from there. */
+export interface RepoWork {
+  repo: string;
+  branch: string;
+  base: string;
 }
 
 /** `design.md`, by section: the approach in prose, and one entry per line of the other two. */
@@ -118,6 +137,9 @@ export type FactoryOnlyEvent =
         /** For a build lane that builds one task of a plan: the task, and which build of the spec it belongs to. */
         taskId?: string;
         buildNo?: number;
+        /** In a multi-repo workspace only: the one repo a task lane may change, and every repo of the lane's folder. */
+        repo?: string;
+        repos?: LaneRepo[];
         /** The model asked for; absent means the person's Claude Code default. The one that ran is in `session.started`. */
         model?: string;
       };
@@ -130,9 +152,18 @@ export type FactoryOnlyEvent =
   /** A build of the spec's current plan began: every task of the plan is now waiting or running. Subject: `spec:<id>`. */
   | { type: 'build.started'; data: { buildNo: number } }
   /** A landed task's work is now part of its build: this lane's branch holds every task combined so far. */
-  | { type: 'task.combined'; data: { taskId: string } }
+  | {
+      type: 'task.combined';
+      data: {
+        taskId: string;
+        /** Every repo the build has combined work in so far, this task's included. Absent: this lane's branch, in the only repo. */
+        work?: RepoWork[];
+      };
+    }
   /** A landed task's work conflicts with a task already in the build; it was left out. */
   | { type: 'task.rejected'; data: { taskId: string; withTaskId: string } }
+  /** A task whose turn came and that could not get an agent, and why. Subject: `spec:<id>`. */
+  | { type: 'task.failed'; data: { taskId: string; buildNo: number; reason: string } }
   /** A spec file appeared or changed on disk. Subject: `spec:<id>`. */
   | {
       type: 'spec.loaded';
@@ -167,12 +198,16 @@ export type FactoryOnlyEvent =
   /**
    * This commit is about to be pushed to this branch of `origin` for the spec. Written before the push, so that a
    * push whose pull request never opened is still known as Factree's own. Subject: `spec:<id>`.
+   * Here and in the next two events, no `repo` means the only repo.
    */
-  | { type: 'branch.pushing'; data: { laneId: string; branch: string; commit: string } }
+  | { type: 'branch.pushing'; data: { laneId: string; branch: string; commit: string; repo?: string } }
   /** Every scenario was proved, so the build was pushed and a pull request opened (or the open one updated). Subject: `spec:<id>`. */
-  | { type: 'pr.opened'; data: { laneId: string; number: number; url: string; branch: string; base: string; updated: boolean } }
-  /** A proved build for which no pull request could be opened, and why. Subject: `spec:<id>`. */
-  | { type: 'pr.skipped'; data: { reason: string } }
+  | { type: 'pr.opened'; data: { laneId: string; number: number; url: string; branch: string; base: string; updated: boolean; repo?: string } }
+  /**
+   * A proved build for which a pull request could not be opened, and why. With `repo`, the one in that repo alone;
+   * without it, none was opened. Subject: `spec:<id>`.
+   */
+  | { type: 'pr.skipped'; data: { reason: string; repo?: string } }
   /** A person agreed this is what to build. Holds for this behaviour only: change it and the spec is a draft again. */
   | { type: 'spec.approved'; data: { behaviourHash: string; by: string } }
   /** The verifier has started on a scenario. */

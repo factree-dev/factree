@@ -1,6 +1,7 @@
 // The plan reader and its readiness check: `design.md` and `tasks.md`, the two files a planner
 // writes beside a spec. The format is defined in plugins/factree/skills/plan/SKILL.md.
 
+import path from 'node:path';
 import type { PlanDesign, PlanTask } from '../../shared/events.ts';
 
 export const DESIGN_FILE = 'design.md';
@@ -91,11 +92,37 @@ function unfenced(text: string): string[] {
   return lines;
 }
 
+/** The repo a touched file lies in, by the first folder of its path from the root folder. */
+const repoOf = (file: string, repos: string[]): string | undefined => repos.find((repo) => repo === path.posix.normalize(file).split('/', 1)[0]);
+
+/** The repos a task touches, each once, in the order it lists them. */
+const reposOf = (task: PlanTask, repos: string[]): string[] => [...new Set(task.touches.flatMap((file) => repoOf(file, repos) ?? []))];
+
+/**
+ * The tasks of a plan for a multi-repo workspace, each with the repo it changes, and with every path written one way.
+ * A task that does not lie in exactly one of `repos` gets none; `planProblem` says why.
+ */
+export const withRepos = (tasks: PlanTask[], repos: string[]): PlanTask[] =>
+  tasks.map((task) => {
+    const placed = { ...task, touches: task.touches.map((file) => path.posix.normalize(file)) };
+    return repoProblem(task, repos) === null ? { ...placed, repo: reposOf(task, repos)[0]! } : placed;
+  });
+
+/** Why this task does not lie in exactly one of the workspace's repos; null when it does. */
+function repoProblem(task: PlanTask, repos: string[]): string | null {
+  if (task.touches.length === 0) return `${task.id} touches no file, so it has no repo`;
+  const stray = task.touches.find((file) => !repoOf(file, repos));
+  if (stray) return `${task.id} touches ${stray}, which is in no repo`;
+  const touched = reposOf(task, repos);
+  return touched.length > 1 ? `${task.id} touches ${touched.length === 2 ? 'two' : touched.length} repos: ${sentence(touched)}` : null;
+}
+
 /**
  * Why build agents may not start from this plan, in the words the Plan step shows; null when it is ready.
- * `exists` says whether a path, relative to the repository's root, is there.
+ * `exists` says whether a path, relative to the folder served, is there. `repos` names the repos of a multi-repo
+ * workspace; null for a single repo, where a task may touch anything.
  */
-export function planProblem(plan: ParsedPlan, scenarioIds: string[], exists: (file: string) => boolean): string | null {
+export function planProblem(plan: ParsedPlan, scenarioIds: string[], exists: (file: string) => boolean, repos: string[] | null = null): string | null {
   const { tasks } = plan;
   if (tasks.length === 0) return 'no tasks';
   const ids = new Set(tasks.map((task) => task.id));
@@ -113,6 +140,11 @@ export function planProblem(plan: ParsedPlan, scenarioIds: string[], exists: (fi
   }
   const circle = circleIn(tasks);
   if (circle) return circle.length === 1 ? `${circle[0]} depends on itself` : `${sentence(circle)} depend on each other`;
+
+  for (const task of repos ? tasks : []) {
+    const problem = repoProblem(task, repos!);
+    if (problem) return problem;
+  }
 
   const covered = new Set(tasks.flatMap((task) => task.covers));
   const uncovered = scenarioIds.filter((id) => !covered.has(id));

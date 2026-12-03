@@ -37,3 +37,15 @@ test('a deleted spec leaves nothing to a new one with the same id', () => {
   assert.deepEqual(pushed(gone), []);
   assert.deepEqual(pushed([...gone, pushing('feat/x-2', 'c2')]), [{ branch: 'feat/x-2', commit: 'c2' }]);
 });
+
+test('each repo of a multi-repo workspace has its own pushes, and no branch it never pushed [multi-repo-workspace#R8.S3]', () => {
+  const events = [
+    { type: 'branch.pushing', data: { laneId: 'b1', branch: 'feat/x', commit: 'c1', repo: 'backend' } },
+    { type: 'branch.pushing', data: { laneId: 'b1', branch: 'feat/x', commit: 'c2', repo: 'frontend' } },
+    { type: 'pr.opened', data: { laneId: 'b1', number: 7, url: 'u', branch: 'topic/x', base: 'main', updated: false, repo: 'frontend' } },
+  ].map((body, index) => ({ ...body, seq: index + 1, ts: index, laneId: 'spec:x' }) as FactoryEvent);
+  assert.deepEqual(pushedBranches(events, 'x', 'backend'), [{ branch: 'feat/x', commit: 'c1' }]);
+  assert.deepEqual(pushedBranches(events, 'x', 'frontend'), [{ branch: 'topic/x' }, { branch: 'feat/x', commit: 'c2' }]);
+  assert.deepEqual(pushedBranches(events, 'x', 'infra'), []);
+  assert.deepEqual(pushedBranches(events, 'x'), [{ branch: 'factree/x' }], 'the only repo is none of them');
+});

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { describeTool, toolInput, toolOutput } from './describe-tool.ts';
 import { trespass } from './off-limits.ts';
 import { PlanTracker } from './plan-tracker.ts';
+import { readsWithin } from './readable.ts';
 import type { Runtime, SessionRequest, SessionResult, SessionTool } from './runtime.ts';
 import { sessionEnv } from './session-env.ts';
 import { readsSessionTemp, SESSION_TEMP } from './session-temp.ts';
@@ -208,6 +209,7 @@ export class ClaudeRuntime implements Runtime {
         // that wants out of the sandbox is still put to the human.
         if (request.shell && tool === 'Bash' && input.dangerouslyDisableSandbox !== true) return { behavior: 'allow', updatedInput: input };
         if (request.shell && (await readsSessionTemp(tool, input))) return { behavior: 'allow', updatedInput: input };
+        if (request.readable && (await readsWithin(tool, input, request.cwd, request.readable))) return { behavior: 'allow', updatedInput: input };
         const flags = ['run_in_background', 'dangerouslyDisableSandbox'].filter((flag) => input[flag] === true).join(', ');
         const reason = [decisionReason, blockedPath && `path: ${blockedPath}`, flags].filter(Boolean).join(' · ') || undefined;
         const allow = await request.askPermission(tool, title ?? describeTool(tool, input, request.cwd), reason);

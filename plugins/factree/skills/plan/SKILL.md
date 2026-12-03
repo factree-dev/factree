@@ -17,7 +17,7 @@ A spec says what the software must do. It deliberately does not say how. If seve
 Two readers come after you, and neither can ask you anything:
 
 - **Each build agent** gets the spec, your design, and one task. It does not see the other agents' work until theirs has landed. Whatever two tasks must agree on (a name, a type, a file, a route) has to be in the design, or they will disagree.
-- **The factory** reads `tasks.md` to decide what runs when: a task waits for every task it depends on, and tasks that list the same file take turns. A plan that leaves a scenario to no task, names a task or scenario that does not exist, or has tasks that depend on each other in a circle is not built at all.
+- **The factory** reads `tasks.md` to decide what runs when: a task waits for every task it depends on, and tasks that list the same file take turns. A plan that leaves a scenario to no task, names a task or scenario that does not exist, or has tasks that depend on each other in a circle is not built at all. Nor is one with a task outside exactly one repository, when the spec covers several (see "Several repositories" in step 2).
 
 <HARD-GATE>
 This skill writes exactly two files, `design.md` and `tasks.md`, in the spec's own folder, `.factree/specs/<capability>/`. It never edits `spec.md`, never writes or edits code, tests, config or dependencies, and never commits. Reading code is expected and is most of the work.
@@ -41,6 +41,12 @@ The plan must fit the code as it is. For each thing the spec needs, find how the
 - What conventions would a reviewer of this repository reject a change for breaking?
 
 Do not design from memory of how projects like this usually look. A pattern you did not open a file to see is a guess.
+
+**Several repositories.** The folder that holds `.factree/` is usually a git repository, and then this paragraph does not apply. When that folder is in no git repository and git repositories lie directly below it, the spec covers all of them: a multi-repo workspace. A folder directly below belongs when its `.git` is a directory and it has at least one commit. In a multi-repo workspace:
+
+- Each repository has its own description, patterns and conventions. Read those of every repository the work reaches.
+- Every path in the plan is written relative to the folder that holds `.factree/`, so it starts with the repository's name: `backend/app/links.rb`.
+- Each task changes exactly one repository.
 
 ### 3. Decide, and ask only what a person must confirm
 
@@ -71,7 +77,7 @@ signature, a file's location, a route) is stated here, exactly.
 
 Rules the factory checks, and rules it cannot check but the build depends on:
 
-- **Every line under `## Patterns followed` names at least one file path that exists in the repository**, written relative to its root. It cites the place you saw the pattern. A path that does not exist stops the build. One pattern per line.
+- **Every line under `## Patterns followed` names at least one file path that exists in the repository**, written relative to its root (in a multi-repo workspace: relative to the folder that holds `.factree/`). It cites the place you saw the pattern. A path that does not exist stops the build. One pattern per line.
 - **Every line under `## Decisions` gives its reason after the word `because`.** One decision per line. A decision without a reason cannot be revisited sensibly later.
 - **A decision a person confirmed says so:** the line contains their answer and the words `confirmed by` followed by their name.
 - **Do not invent a pattern where the codebase has one.** If you depart from an existing pattern, that is a decision: record it with its reason.
@@ -97,7 +103,7 @@ The format, exactly:
 
 - The heading is `## T<n> · <name>`: `T` and a number, a middle dot, a short name. Number from `T1` with no gaps.
 - `covers:` the scenario ids this task makes hold, comma-separated, exactly as the spec writes them (`R2.S1`).
-- `touches:` the files this task expects to create or change, comma-separated, relative to the repository's root.
+- `touches:` the files this task expects to create or change, comma-separated, relative to the repository's root. In a multi-repo workspace they are relative to the folder that holds `.factree/`, there is at least one, and all of one task's files lie in the same repository.
 - `depends_on:` the ids of tasks whose work must exist first, comma-separated; empty when there are none.
 
 How to split:
@@ -105,6 +111,7 @@ How to split:
 - **Every scenario of the spec is covered by at least one task.** A scenario nobody covers stops the build. Check the list from step 1 against your `covers` lines before you finish.
 - **Only real ids.** A scenario id that is not in the spec, or a task id that is not in the plan, stops the build.
 - **No circles.** If T1 needs T2 and T2 needs T1, they are one task.
+- **One repository per task, in a multi-repo workspace.** Work that reaches two repositories is at least two tasks, with `depends_on` where one needs the other. What they must agree on (a route, a payload) goes in Approach. A task whose `touches` is empty, names a file in no repository, or names files of two repositories stops the build.
 - **Split along seams that already exist in the code**: a module, a layer, a screen. A task should be something one agent can build and test without needing another agent's unfinished work.
 - **`depends_on` only for a real need**: the task uses a type, function or file another task creates. A dependency makes a task wait; an unnecessary one makes the build slower for nothing. Shared foundations (a type, an event, a schema) usually belong in one early task that others depend on.
 - **`touches` honestly.** Two tasks that list the same file take turns, which is safe. Two tasks that change the same file without listing it collide, and one of them fails. When in doubt, list the file. Files that almost every change edits (a route table, an index, a composition root) are worth giving to one task, or to tasks that depend on each other.
@@ -122,7 +129,8 @@ Before you finish, check it against this list. If you are running inside Factree
 5. Every scenario id in the spec appears in some task's `covers`. No `covers` names an id the spec does not have.
 6. Every id in a `depends_on` is a task in this plan, and no chain of dependencies leads back to its start.
 7. Anything two tasks must agree on is written in Approach.
-8. `spec.md` is unchanged, and you wrote no other file.
+8. In a multi-repo workspace, every task's `touches` names at least one file, and all of them start with the name of the same repository.
+9. `spec.md` is unchanged, and you wrote no other file.
 
 ### 7. Report
 

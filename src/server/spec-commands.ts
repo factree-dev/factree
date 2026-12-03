@@ -13,7 +13,7 @@ export const serverFile = (repoRoot: string): string => path.join(repoRoot, HOME
 /** Validate one spec, or all of them. Returns the process exit code: 1 when any has an error. */
 export async function checkSpecs(repoRoot: string, specId?: string): Promise<number> {
   const root = path.join(repoRoot, SPECS_DIR);
-  // A spec may be written before Factree ever ran here: keep it out of `git status` all the same.
+  // A spec may be written before Factree ever ran here: keep it out of `git status` all the same. Above several repos there is nothing to exclude.
   if (await stat(path.join(repoRoot, HOME_DIR)).catch(() => null)) await excludeLocally(repoRoot, `${HOME_DIR}/`).catch(() => {});
   const ids = specId ? [specId] : (await readdir(root, { withFileTypes: true }).catch(() => [])).filter((entry) => entry.isDirectory()).map((entry) => entry.name);
   if (ids.length === 0) {
@@ -59,7 +59,7 @@ export async function approveSpec(repoRoot: string, specId: string): Promise<num
     console.log(`Approved ${specId}${by ? ` as ${by}` : ''}. Build it from The Line (B).`);
     return 0;
   } catch {
-    console.error('factree: Factree is not running in this repo. Start it with `npx factree`, then approve here or with A on The Line.');
+    console.error('factree: Factree is not running here. Start it with `npx factree`, then approve here or with A on The Line.');
     return 1;
   }
 }

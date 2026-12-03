@@ -4,6 +4,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { SpecView } from '../../shared/specs.ts';
+import type { Repo } from '../git/workspace.ts';
 import type { LaneService } from '../lanes/service.ts';
 import type { SessionTool } from '../runtime/runtime.ts';
 import { specKey } from '../specs/parse.ts';
@@ -49,18 +50,19 @@ interface RuleFile {
 export class Namer {
   private closed = false;
 
-  constructor(
-    private readonly lanes: LaneService,
-    private readonly repoRoot: string,
-  ) {}
+  constructor(private readonly lanes: LaneService) {}
 
   /** The factory is shutting down: from here no agent is started, so a pull request being opened is not held up. */
   close(): void {
     this.closed = true;
   }
 
-  /** Resolves when the agent has ended: with what it reported, or null when it reported nothing. Never rejects. */
-  async ask(spec: SpecView, from: string): Promise<NamingReport | null> {
+  /**
+   * `repo` is the one whose rules count, as they are in its checkout. `from` is the branch the agent's worktree starts
+   * from; absent in a multi-repo workspace, where it gets an empty folder. Resolves
+   * when the agent has ended: with what it reported, or null when it reported nothing. Never rejects.
+   */
+  async ask(spec: SpecView, from: string | undefined, repo: Repo): Promise<NamingReport | null> {
     let reported: NamingReport | null = null;
     const report: SessionTool = {
       name: NAMING_TOOL,
@@ -79,9 +81,9 @@ export class Namer {
     };
     if (this.closed) return null;
     try {
-      const laneId = await this.lanes.start(namingPrompt(spec, await this.ruleFiles()), {
+      const laneId = await this.lanes.start(namingPrompt(spec, repo.name, await this.ruleFiles(repo.root)), {
         role: 'name',
-        title: `Name the branch · ${specKey(spec.id)}`,
+        title: `Name the branch · ${specKey(spec.id)}${repo.name && ` · ${repo.name}`}`,
         specId: spec.id,
         from,
         tools: [report],
@@ -97,17 +99,17 @@ export class Namer {
   }
 
   /** The rule files as they are in the checkout now. */
-  private async ruleFiles(): Promise<RuleFile[]> {
+  private async ruleFiles(repoRoot: string): Promise<RuleFile[]> {
     const files = await Promise.all(
-      RULE_FIELDS.flatMap((field) => RULE_FILES[field].map(async (name) => ({ field, name, text: await readFile(path.join(this.repoRoot, name), 'utf8').catch(() => '') }))),
+      RULE_FIELDS.flatMap((field) => RULE_FILES[field].map(async (name) => ({ field, name, text: await readFile(path.join(repoRoot, name), 'utf8').catch(() => '') }))),
     );
     return files.filter((file) => file.text.trim() !== '');
   }
 }
 
-function namingPrompt(spec: SpecView, files: RuleFile[]): string {
+function namingPrompt(spec: SpecView, repo: string, files: RuleFile[]): string {
   return [
-    `Find how the branch for "${spec.title}" is named in this repo.`,
+    `Find how the branch for "${spec.title}" is named in ${repo === '' ? 'this repo' : `the repo ${repo}`}.`,
     `The spec below is built and proved, and its pull request is about to open. Read what is in this message, call ${NAMING_TOOL} once, and finish. Everything you need is here: do not explore the repo.`,
     '',
     'Report two things.',

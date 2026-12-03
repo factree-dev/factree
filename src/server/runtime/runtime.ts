@@ -53,6 +53,8 @@ export interface SessionRequest {
   tools?: SessionTool[];
   /** Absolute paths the session must not read or search (other sessions' transcripts, other worktrees). */
   offLimits?: string[];
+  /** Absolute folders beside `cwd` that the session may read and search without asking. It may not write there. */
+  readable?: string[];
   /** Run shell commands confined and unasked. Without it, every command that is not plainly read-only asks first. */
   shell?: ConfinedShell;
   /** Lets the human talk to the session while it runs. Without it the session is one prompt, one result. */

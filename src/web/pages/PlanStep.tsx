@@ -70,6 +70,7 @@ export function PlanStep({ spec, lanes, dock }: { spec: SpecView; lanes: LaneVie
                     <div className={styles.taskHead}>
                       <span className={styles.taskId}>{task.id}</span>
                       <span className={styles.taskName}>{task.name}</span>
+                      {task.repo && <span className={styles.taskRepo}>{task.repo}</span>}
                     </div>
                     <dl className={styles.facts}>
                       <div>

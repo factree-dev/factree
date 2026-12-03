@@ -39,8 +39,9 @@ export async function excludeLocally(root: string, pattern: string): Promise<voi
   await appendFile(file, `${current === '' || current.endsWith('\n') ? '' : '\n'}${pattern}\n`);
 }
 
+/** A new worktree on a new branch, or on none when `branch` is ''. */
 export async function addWorktree(root: string, dir: string, branch: string, baseRef: string): Promise<void> {
-  await git(root, 'worktree', 'add', '-b', branch, dir, baseRef);
+  await git(root, 'worktree', 'add', ...(branch === '' ? ['--detach'] : ['-b', branch]), dir, baseRef);
 }
 
 /** Remove a lane's worktree and its branch. `force` drops the branch even when its work is merged nowhere. */

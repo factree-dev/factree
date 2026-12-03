@@ -30,11 +30,20 @@ Specs are local and ignored by git: never commit one. Searches may skip them, so
   never a file.
 - A build of a plan is one build: task lanes are started only by `lanes/tasks.ts`, in the order
   `shared/build.ts` gives, each from the work already combined. The verifier and the pull request take the combined
-  branch, never one task's.
+  branch (in a multi-repo workspace, the combined branch of each repo), never one task's.
 - The branch of a pull request is named in `ship/branch-name.ts`, by plain code; the agent of `ship/namer.ts` only reports
   the type and the written rules, and never asks the person. Never push to `origin` without a lease on the commit that
   was read there, or before `branch.pushing` is logged; a branch is the spec's own by its commits, not by its name.
 - Skills hold universal rules only. Nothing about this repo's own conventions goes into `plugins/factree`.
+- What is served is a `Workspace` (`git/workspace.ts`): one repo, or a folder in no repo with repos directly below it.
+  Both go through the same code: the only repo is named `''`, and an event without `repo` means it. A single repo must
+  behave exactly as it did before workspaces. Ask `treesOf`, `workOf` and `cwdOf` (`shared/work.ts`) where a lane's
+  work is; never assume `lane.worktree` is a git worktree or that `lane.branch` holds the whole build.
+- In a multi-repo workspace paths in events are relative to the root folder, so they start with the repo's name. A
+  task changes exactly one repo; the others in its folder are detached worktrees it may only read. Nothing is written
+  in a repo's checkout, its `.git/info/exclude` included.
+- A proved build gets one pull request per changed repo. Every changed repo is checked before anything is pushed: if
+  one cannot take a pull request, none open. The order to merge them comes only from `shared/merge-order.ts`.
 - The factory never touches the user's checkout or tracked files: lanes work in worktrees under `.factree/`.
   Three exceptions: a spec lane, which runs in the checkout and may write only under `.factree/specs/`; a plan lane, which runs in the checkout and may write
   only its spec's `design.md` and `tasks.md` (`specs/planner.ts` adds to that `design.md` an answer the person

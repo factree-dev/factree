@@ -10,7 +10,7 @@ A sentence in. A proved pull request out.<br>
 Factree specs it, plans it, builds it with parallel Claude Code agents and proves every scenario. It stops only when it needs you.
 
 [![checks](https://github.com/factree-dev/factree/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/factree-dev/factree/actions/workflows/checks.yml)
-[![version](https://img.shields.io/badge/version-0.21.0-black)](plugins/factree/.claude-plugin/plugin.json)
+[![version](https://img.shields.io/badge/version-0.22.0-black)](plugins/factree/.claude-plugin/plugin.json)
 [![license: BSL 1.1](https://img.shields.io/badge/license-BSL%201.1-blue)](#license)
 [![GitHub stars](https://img.shields.io/github/stars/factree-dev/factree?style=flat&color=C8F04A)](https://github.com/factree-dev/factree/stargazers)
 
@@ -33,6 +33,7 @@ Factree specs it, plans it, builds it with parallel Claude Code agents and prove
 | 📜 **Everything is a spec** | Requirements and scenarios you can read like a story, grounded in your code. |
 | 🏁 **Agents build in parallel** | One agent per task, each in its own git worktree. Agents that want the same file take turns. |
 | ✅ **Proved, not claimed** | A fresh verifier that never saw the build proves each scenario with evidence. |
+| 🗂️ **One repo or several** | Start it in a repo, or in the folder above your repos: one spec can then change several of them. |
 | 🙋 **You decide, nothing else waits** | No approval steps. You answer open questions and permissions, and it carries on. |
 | 🔍 **Nothing is hidden** | Every agent's whole session is one key away: message, interrupt, stop or take over. |
 | 🔒 **Your repo stays yours** | It runs on your machine, keeps its files in `.factree/`, outside git, and never merges. |
@@ -48,6 +49,8 @@ cd factree && npm install && npm run build
 cd /path/to/your/repo
 node /path/to/factree/dist/server/cli.js     # `npx factree`, once it is on npm
 ```
+
+To work across repos that sit side by side, start it in the folder above them: see [Several repos](docs/guide.md#several-repos).
 
 The app opens in your browser. Type what you want built. **There is no plugin to install: the app brings its own skills.**
 
@@ -176,16 +179,20 @@ when it was given none.
 ```
 src/shared/     event vocabulary and the projections: lanes, race numbers, specs with their plan, build and
                 scoreboard; build.ts says where a plan and a build stand and which tasks may start;
-                pushed.ts says which branches of origin Factree pushed for a spec
+                pushed.ts says which branches of origin Factree pushed for a spec; work.ts where a lane's work is,
+                repo by repo; merge-order.ts in which order a build's pull requests are merged
                 (pure; used by server and UI); home.ts owns the paths of `.factree/` and its specs folder
 src/server/
   eventlog/     append-only SQLite log + subscriptions
-  git/          repo discovery, worktrees, diff stats
+  git/          repo.ts (repo discovery, worktrees, diff stats),
+                workspace.ts (what is served: one repo, or a folder and the repos directly below it)
   runtime/      the agent seam: runtime.ts (interface), claude.ts (Agent SDK), fake.ts,
                 session-env.ts (which credential a lane bills), off-limits.ts (paths a session may not read),
-                session-temp.ts (the agents' temp folder, readable unasked)
+                session-temp.ts (the agents' temp folder, readable unasked),
+                readable.ts (other folders a session may read unasked: the repos beside its own)
   lanes/        service.ts (lifecycle: worktree → session → events → outcome), slots.ts (lane cap),
-                confinement.ts (what the shell commands of a lane in the checkout may write),
+                folders.ts (a lane's folder, with a worktree per repo: laid out, committed, measured, removed),
+                confinement.ts (what a lane's shell commands and edits may change),
                 collisions.ts + radar.ts (who holds which file, who waits), landing.ts (discard),
                 tasks.ts (a build of a plan: starts task lanes in order, combines what lands into one build)
   specs/        parse.ts (spec reader), validate.ts (errors, warnings, vague words), watcher.ts (files -> log),
@@ -194,7 +201,8 @@ src/server/
                 task-brief.ts (what one task's agent is told), builds.ts (plan or build, retry, resume, send back),
                 deleter.ts (delete a spec: forget it, stop its agents, remove its folder, worktrees and branches)
   verify/       verifier.ts (fresh-context verify lanes), prompt.ts (what the verifier is told)
-  ship/         pull-requests.ts (push a proved build, open its pull request), pr-body.ts (what it says),
+  ship/         pull-requests.ts (which repos a proved build changed, checked first, then opened in merge order),
+                repo-pull-request.ts (one repo's checks, push and pull request), pr-body.ts (what it says),
                 namer.ts (the agent that reads the written rules and picks the type), branch-name.ts (decides the name),
                 branch-style.ts (patterns, and the one the merged branches share), free-branch.ts (a name free on origin)
   http/         JSON API, SSE stream, static UI

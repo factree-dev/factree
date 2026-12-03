@@ -78,9 +78,12 @@ export interface SpecView {
   /** The newest verify lane, what it verified, and whether it is still going. */
   verifyLaneId?: string;
   verifiedLaneId?: string;
-  /** The pull request opened for the proved build, or why none could be. */
+  /** The newest pull request opened for a proved build, or why none could be. */
   pr?: { number: number; url: string; laneId: string };
   prSkipped?: string;
+  /** The newest pull request in each repo, and each repo whose own did not open the last time. The only repo is ''. */
+  prs: { repo: string; number: number; url: string; laneId: string }[];
+  prFailures: { repo: string; reason: string }[];
   verifying: boolean;
   /** How many verification runs there have been. */
   run: number;
@@ -159,7 +162,7 @@ function reduceSpec(state: SpecsState, event: FactoryEvent): SpecView[] {
       // Verdicts are about behaviour: they survive an edit to Decisions or Code, not one to a requirement.
       const kept = previous && previous.behaviourHash === rest.behaviourHash ? previous.scenarios : [];
       const loaded: SpecView = {
-        ...(previous ?? { buildLanded: false, verifying: false, run: 0, activity: event.seq }),
+        ...(previous ?? { prs: [], prFailures: [], buildLanded: false, verifying: false, run: 0, activity: event.seq }),
         ...rest,
         // Events written before a field existed still fold into a complete view.
         purpose: rest.purpose ?? '',
@@ -174,16 +177,21 @@ function reduceSpec(state: SpecsState, event: FactoryEvent): SpecView[] {
       };
       return previous ? state.specs.map((spec) => (spec.id === specId ? loaded : spec)) : [...state.specs, loaded];
     }
-    case 'pr.opened':
+    case 'pr.opened': {
+      const { number, url, laneId, repo = '' } = event.data;
       return update(
         (spec) => `spec:${spec.id}` === event.laneId,
-        (spec) => ({ ...spec, pr: { number: event.data.number, url: event.data.url, laneId: event.data.laneId }, prSkipped: undefined }),
+        (spec) => ({ ...spec, pr: { number, url, laneId }, prSkipped: undefined, prs: withRepo(spec.prs, { repo, number, url, laneId }), prFailures: spec.prFailures.filter((failure) => failure.repo !== repo) }),
       );
-    case 'pr.skipped':
+    }
+    case 'pr.skipped': {
+      const { reason, repo } = event.data;
       return update(
         (spec) => `spec:${spec.id}` === event.laneId,
-        (spec) => ({ ...spec, prSkipped: event.data.reason }),
+        // One repo's failure means the others were tried: an earlier "none was opened" no longer holds.
+        (spec) => (repo === undefined ? { ...spec, prSkipped: reason, prFailures: [] } : { ...spec, prSkipped: undefined, prFailures: withRepo(spec.prFailures, { repo, reason }) }),
       );
+    }
     case 'spec.approved':
       return update(
         (spec) => `spec:${spec.id}` === event.laneId,
@@ -245,6 +253,11 @@ function reduceSpec(state: SpecsState, event: FactoryEvent): SpecView[] {
         (spec) => ownsTask(spec, event.laneId),
         (spec) => ({ ...spec, build: task(spec.build!, (candidate) => candidate.laneId === event.laneId, { status: 'failed', reason: `does not combine with ${event.data.withTaskId}` }) }),
       );
+    case 'task.failed':
+      return update(
+        (spec) => `spec:${spec.id}` === event.laneId && spec.build?.no === event.data.buildNo,
+        (spec) => ({ ...spec, build: task(spec.build!, (candidate) => candidate.id === event.data.taskId, { status: 'failed', reason: event.data.reason }) }),
+      );
     case 'scenario.checking':
       return update(
         (spec) => spec.verifyLaneId === event.laneId,
@@ -282,6 +295,10 @@ const task = (build: BuildView, match: (task: TaskView) => boolean, change: Part
   ...build,
   tasks: build.tasks.map((candidate) => (match(candidate) ? { ...candidate, ...change } : candidate)),
 });
+
+/** The list with this repo's entry put in its place, or added when it had none. */
+const withRepo = <T extends { repo: string }>(entries: T[], entry: T): T[] =>
+  entries.some((other) => other.repo === entry.repo) ? entries.map((other) => (other.repo === entry.repo ? entry : other)) : [...entries, entry];
 
 const waiting = ({ id, name, requirement, requirementId, steps }: ScenarioView): ScenarioView => ({ id, name, requirement, requirementId, steps, status: 'waiting' });
 

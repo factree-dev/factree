@@ -2,7 +2,7 @@
 
 The full reference. For the short version, see the [README](../README.md).
 
-[How it works](#how-it-works) · [The screens](#the-screens) · [Pull requests](#pull-requests) · [Sessions](#sessions) · [Details](#details) · [The plugin](#the-plugin)
+[How it works](#how-it-works) · [The screens](#the-screens) · [Pull requests](#pull-requests) · [Several repos](#several-repos) · [Sessions](#sessions) · [Details](#details) · [The plugin](#the-plugin)
 
 ## How it works
 
@@ -73,6 +73,30 @@ left out when there is none. A branch that Factree did not push for the spec is 
 No pull request is opened, and the Verify step says why, when the repo has no `origin`, `gh` is missing or not
 signed in, or your branch is not on `origin`. `--no-pr` turns the step off. Factree never merges a build: with no pull
 request, the Build step names the branch that holds it, for you to merge yourself.
+
+## Several repos
+
+Start Factree in a folder that is in no git repo and has git repos directly below it, and it serves them all as one
+workspace, with `.factree/` in that folder. Started inside one of the repos, it serves that repo alone, as ever.
+
+- **Which repos belong:** the folders directly below that have their own git directory and at least one commit, read
+  again each time an agent starts. The terminal names them, and any folder left out with the reason.
+- **Plan:** each task changes exactly one repo, and its `touches` start with the repo's name
+  (`backend/app/links.rb`). A task that touches no file, two repos or a file in no repo builds nothing, and the Plan
+  step says why.
+- **Build and Verify:** every agent's folder is laid out like the root folder: each repo under its own name, as a git
+  worktree with the work combined there so far, or else the commit you have checked out, beside copies of the root's
+  own files whose names do not start with a dot. Subfolders that are not repos are not copied. A task's agent changes
+  its own repo and can read the others. The build is verified once, as a whole, when the last task of every repo
+  has landed. A fix sent back from Verify may change every repo.
+- **Pull requests:** one in each repo the build changed, against the branch checked out there, its branch named by
+  that repo's own rules. Factree checks every changed repo before it pushes anything: if one cannot take a pull
+  request, none open, and the Verify step names it and says why. If a push is refused after that, the pull requests
+  that did open stay; verify again (`V`) to open the missing one. With more than one, each description lists them
+  all under "Merge in this order".
+- **Discard and delete** clear up in every repo.
+- **On the pages,** the top bar names the folder and its number of repos, each task shows its repo, and pull requests
+  read "backend #12".
 
 ## Sessions
 

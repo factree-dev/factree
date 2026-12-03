@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `npx factree`: start the factory for the repo you are standing in and open The Line.
+// `npx factree`: start the factory for the repo you are standing in, or the repos directly below, and open The Line.
 
 import { spawn } from 'node:child_process';
 import type { Server } from 'node:http';
@@ -7,7 +7,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import type { PermissionMode } from '@anthropic-ai/claude-agent-sdk';
 import { writeFile, rm } from 'node:fs/promises';
-import { findRepoRoot } from './git/repo.ts';
+import { findWorkspace, NO_WORKSPACE, type Workspace } from './git/workspace.ts';
 import { approveSpec, checkSpecs, serverFile } from './spec-commands.ts';
 import { ClaudeRuntime } from './runtime/claude.ts';
 import { FakeRuntime } from './runtime/fake.ts';
@@ -15,7 +15,7 @@ import type { Runtime } from './runtime/runtime.ts';
 
 const HELP = `factree — the software factory you actually enjoy using
 
-Usage: npx factree [options]        start the factory for this repo and open The Line
+Usage: npx factree [options]        start the factory for this repo, or for the repos in this folder, and open The Line
        npx factree check [spec-id]  validate .factree/specs/<id>/spec.md (all specs when no id is given)
        npx factree approve <spec-id>  approve a spec with the running factory
 
@@ -62,10 +62,10 @@ async function main(): Promise<void> {
 
   const [command, target] = positionals;
   if (command === 'check' || command === 'approve') {
-    const root = await findRepoRoot(process.cwd());
-    if (!root) fail('Not inside a git repository.');
+    const workspace = await findWorkspace(process.cwd());
+    if (!workspace) fail(NO_WORKSPACE);
     if (command === 'approve' && !target) fail('Say which spec: factree approve <spec-id>.');
-    process.exit(command === 'check' ? await checkSpecs(root, target) : await approveSpec(root, target!));
+    process.exit(command === 'check' ? await checkSpecs(workspace.root, target) : await approveSpec(workspace.root, target!));
   }
   if (command !== undefined) fail(`Unknown command "${command}". Try --help.`);
 
@@ -74,8 +74,9 @@ async function main(): Promise<void> {
   const buildModel = values['build-model'].trim();
   if (buildModel === '') fail('--build-model must name a model, or be "default".');
 
-  const repoRoot = await findRepoRoot(process.cwd());
-  if (!repoRoot) fail('Not inside a git repository. Run factree from a repo (lanes work in git worktrees).');
+  const workspace = await findWorkspace(process.cwd());
+  if (!workspace) fail(NO_WORKSPACE);
+  const { root } = workspace;
 
   const runtime: Runtime =
     process.env.FACTREE_RUNTIME === 'fake' ? new FakeRuntime(Number(process.env.FACTREE_FAKE_STEP_MS ?? 1200)) : new ClaudeRuntime(permissionMode, values['use-api-key'], path.resolve(import.meta.dirname, '../../plugins/factree'));
@@ -83,7 +84,7 @@ async function main(): Promise<void> {
   quietSqliteWarning();
   const { createApp } = await import('./app.ts');
   const app = await createApp({
-    repoRoot,
+    repoRoot: root,
     runtime,
     permissionMode,
     maxLanes,
@@ -95,8 +96,9 @@ async function main(): Promise<void> {
   });
   const listening = await listen(app.server, port ?? 4747, port === undefined ? PORT_ATTEMPTS : 1);
   const url = `http://localhost:${listening}`;
-  await writeFile(serverFile(repoRoot), JSON.stringify({ port: listening, pid: process.pid }));
-  console.log(`\n  factree · ${path.basename(repoRoot)}\n  The Line → ${url}\n  runtime ${runtime.name} · up to ${maxLanes} lanes · permissions ${permissionMode} · billing ${values['use-api-key'] ? 'API key' : 'Claude login'} · build model ${buildModel}\n`);
+  await writeFile(serverFile(root), JSON.stringify({ port: listening, pid: process.pid }));
+  const repos = workspace.multi ? await reposOf(workspace) : '';
+  console.log(`\n  factree · ${path.basename(root)}\n${repos}  The Line → ${url}\n  runtime ${runtime.name} · up to ${maxLanes} lanes · permissions ${permissionMode} · billing ${values['use-api-key'] ? 'API key' : 'Claude login'} · build model ${buildModel}\n`);
   if (!values['no-open']) openBrowser(url);
 
   let closing = false;
@@ -106,11 +108,18 @@ async function main(): Promise<void> {
     console.log('\n  stopping lanes…');
     void app
       .close()
-      .then(() => rm(serverFile(repoRoot), { force: true }))
+      .then(() => rm(serverFile(root), { force: true }))
       .then(() => process.exit(0));
   };
   process.on('SIGINT', shutdown);
   process.on('SIGTERM', shutdown);
+}
+
+/** The start message's lines on which repos belong, and which folders do not and why. */
+async function reposOf(workspace: Workspace): Promise<string> {
+  const names = (await workspace.repos()).map((repo) => repo.name);
+  const leftOut = await workspace.leftOut();
+  return [`repos ${names.join(', ') || 'none yet'}`, ...leftOut.map(({ name, why }) => `${name} left out: ${why}`)].map((line) => `  ${line}\n`).join('');
 }
 
 /** Bind to loopback only; walk forward from `port` when it is taken. */

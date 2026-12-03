@@ -3,17 +3,20 @@
 
 import { execFile } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { mkdir, stat } from 'node:fs/promises';
+import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import type { DiffStat, LaneOutcome, LaneRole, RuntimeEvent } from '../../shared/events.ts';
+import type { DiffStat, LaneOutcome, LaneRepo, LaneRole, RepoWork, RuntimeEvent } from '../../shared/events.ts';
 import { isLive, projectLine } from '../../shared/lanes.ts';
+import { cwdOf, treesOf } from '../../shared/work.ts';
 import type { EventLog } from '../eventlog/store.ts';
-import { addWorktree, commitAll, diffStat, git } from '../git/repo.ts';
+import { git } from '../git/repo.ts';
+import { singleRepo, type Workspace } from '../git/workspace.ts';
 import type { Runtime, SessionResult, SessionTool } from '../runtime/runtime.ts';
 import { Collisions, type LaneInfo } from './collisions.ts';
-import { confinement } from './confinement.ts';
+import { confinement, folderConfinement, outsideItsRepos } from './confinement.ts';
 import { LaneError } from './errors.ts';
+import { commitFolder, findStarts, folderOf, folderPath, layOut, measureFolder, type Folder } from './folders.ts';
 import { Inbox } from './inbox.ts';
 import { Slots } from './slots.ts';
 
@@ -42,8 +45,10 @@ export interface LanePlan {
   specId?: string;
   /** For a verify lane: the build lane whose work it checks. */
   verifies?: string;
-  /** Branch or commit to start from, instead of the repo's HEAD. */
-  from?: string;
+  /** What to start from instead of HEAD: a branch or commit of the only repo, or a branch per repo. */
+  from?: string | RepoWork[];
+  /** In a multi-repo workspace, for a task: the one repo it may change. */
+  repo?: string;
   tools?: SessionTool[];
   offLimits?: string[];
   /**
@@ -97,6 +102,10 @@ interface Work {
   worktree: string;
   branch: string;
   baseRef: string;
+  repo?: string;
+  repos?: LaneRepo[];
+  /** The repos that must still be in the workspace when the lane gets its slot. */
+  needs: string[];
   ports: [number, number];
 }
 
@@ -115,8 +124,11 @@ interface RunningLane {
 export interface LaneServiceOptions {
   log: EventLog;
   runtime: Runtime;
+  /** The folder served: the repo, or the folder above the repos. */
   repoRoot: string;
-  /** The factory's directory inside the repo (`.factree`). */
+  /** Absent means `repoRoot` alone. */
+  workspace?: Workspace;
+  /** The factory's directory inside that folder (`.factree`). */
   home: string;
   /** Commit new lanes branch from. */
   baseRef: () => Promise<string | null>;
@@ -132,15 +144,17 @@ export class LaneService {
   private readonly diffs = new Map<string, DiffReporter>();
   private readonly slots: Slots;
   private readonly collisions: Collisions;
+  private readonly workspace: Workspace;
   /** Specs that are being deleted: no lane may start for one. */
   private readonly barred = new Set<string>();
 
   constructor(private readonly options: LaneServiceOptions) {
+    this.workspace = options.workspace ?? singleRepo(options.repoRoot);
     this.slots = new Slots(options.maxLanes ?? 6);
     this.collisions = new Collisions(
       options.log,
       (laneId) => this.known.get(laneId),
-      async (laneId, branch) => this.diffs.get(laneId)?.measureFrom(await git(options.repoRoot, 'rev-parse', branch)),
+      async (laneId, tree, branch) => this.diffs.get(laneId)?.measureFrom(tree.repo, await git(tree.dir, 'rev-parse', branch)),
     );
   }
 
@@ -159,16 +173,20 @@ export class LaneService {
       if (plan.specId !== undefined && this.barred.has(plan.specId)) throw new LaneError(`${plan.specId} is being deleted.`);
     };
     admit();
-    const baseRef = plan.from ? await git(repoRoot, 'rev-parse', '--verify', `${plan.from}^{commit}`).catch(() => null) : await this.options.baseRef();
-    if (!baseRef) throw new LaneError(plan.from ? `Cannot start from ${plan.from}: it no longer exists.` : 'This repo has no commits yet. Make one, then start a lane.');
+    const role = plan.role ?? 'build';
+    const rootFolder = this.workspace.multi && plan.inPlace !== undefined;
+    if (rootFolder && (await this.workspace.repos()).length === 0) throw new LaneError('No repo in this folder has a commit yet. Make one, then start a lane.');
+    const starts = rootFolder ? null : await findStarts(this.workspace, { ...plan, role }, this.options.baseRef);
 
     // Again, now that nothing more is awaited before the lane exists: a delete may have begun meanwhile.
     admit();
     const n = projectLine(log.since(0)).created + 1;
     const laneId = `lane-${n}-${randomBytes(2).toString('hex')}`;
     const firstPort = PORT_BASE + n * PORT_SPAN;
+    // A lane in the checkout has no folder or branch of its own, and above the repos no commit it starts from either.
+    const folder: Folder = starts && !plan.inPlace ? folderOf(starts, folderPath(home, laneId), `factree/${laneId}`, plan.repo) : { worktree: repoRoot, branch: '', baseRef: starts?.starts[0]?.commit ?? '' };
     const work: Work = {
-      role: plan.role ?? 'build',
+      role,
       inPlace: plan.inPlace,
       only: plan.only,
       taskId: plan.taskId,
@@ -182,18 +200,17 @@ export class LaneService {
       n,
       title: plan.title ?? titleOf(text),
       prompt: text,
-      worktree: plan.inPlace ? repoRoot : path.join(home, 'worktrees', laneId),
-      branch: plan.inPlace ? '' : `factree/${laneId}`,
-      baseRef,
+      ...folder,
+      needs: starts?.needs ?? [],
       ports: [firstPort, firstPort + PORT_SPAN - 1],
     };
     // Reserve the number before the first await, so two lanes started together cannot share it.
-    const { tools: _tools, offLimits: _offLimits, inPlace: _inPlace, only: _only, unattendedMs: _unattendedMs, ...recorded } = work;
+    const { tools: _tools, offLimits: _offLimits, inPlace: _inPlace, only: _only, unattendedMs: _unattendedMs, needs: _needs, ...recorded } = work;
     log.append(laneId, { type: 'lane.created', data: { ...recorded, runtime: runtime.name } });
 
     const lane: RunningLane = { controller: new AbortController(), asks: new Map(), questions: new Map(), inbox: new Inbox(), done: Promise.resolve() };
     this.running.set(laneId, lane);
-    this.known.set(laneId, { n, worktree: work.worktree, branch: work.branch, signal: lane.controller.signal });
+    this.known.set(laneId, { n, worktree: work.worktree, trees: treesOf(work), signal: lane.controller.signal });
     lane.done = this.run(laneId, lane, work);
     return laneId;
   }
@@ -225,7 +242,7 @@ export class LaneService {
 
     const said = text?.trim() ?? '';
     const message = said || again.carryOn || 'Carry on from where you stopped. Your session was cut off; nothing else has changed.';
-    const { n, title, worktree, branch, baseRef, specId, model } = created.data;
+    const { n, title, worktree, branch, baseRef, repo, repos, specId, model } = created.data;
     const work: Work = {
       role: lane.role,
       specId,
@@ -237,6 +254,9 @@ export class LaneService {
       worktree,
       branch,
       baseRef,
+      repo,
+      repos,
+      needs: [],
       ports: created.data.ports ?? [PORT_BASE + n * PORT_SPAN, PORT_BASE + n * PORT_SPAN + PORT_SPAN - 1],
       resume: fresh ? undefined : lane.sessionId,
       tools: again.tools,
@@ -248,7 +268,7 @@ export class LaneService {
 
     const running: RunningLane = { controller: new AbortController(), asks: new Map(), questions: new Map(), inbox: new Inbox(), done: Promise.resolve() };
     this.running.set(laneId, running);
-    this.known.set(laneId, { n, worktree, branch, signal: running.controller.signal });
+    this.known.set(laneId, { n, worktree, trees: treesOf(work), signal: running.controller.signal });
     running.done = this.run(laneId, running, work);
   }
 
@@ -372,7 +392,7 @@ export class LaneService {
     for (const questionId of [...lane.questions.keys()]) this.settleQuestion(laneId, lane, questionId, '');
     const outcome: LaneOutcome = signal.aborted ? 'stopped' : result.ok ? 'landed' : 'failed';
     // A landed lane's branch must hold all of its work: the next lane may build on it.
-    if (outcome === 'landed' && work.role === 'build') await commitAll(work.worktree, work.title).catch(() => false);
+    if (outcome === 'landed' && work.role === 'build') await commitFolder(work, work.title);
     lane.inbox.close();
     this.running.delete(laneId);
     log.append(laneId, {
@@ -385,18 +405,17 @@ export class LaneService {
 
   private async session(laneId: string, lane: RunningLane, work: Work): Promise<SessionResult> {
     const { log, runtime, repoRoot } = this.options;
-    if (!work.inPlace && !work.resume) {
-      await mkdir(path.dirname(work.worktree), { recursive: true });
-      await addWorktree(repoRoot, work.worktree, work.branch, work.baseRef);
-    }
+    if (!work.inPlace && !work.resume) await layOut(this.workspace, work, work.role, work.needs);
+    // A folder with a worktree per repo. A lane in the root folder itself is not one.
+    const acrossRepos = work.repos !== undefined;
     const allowed = work.inPlace ? path.join(repoRoot, work.inPlace) + path.sep : null;
-    const shell = this.options.askBeforeCommands || !(await sandboxAvailable()) ? undefined : await confinement(repoRoot, work.inPlace);
+    const shell = this.options.askBeforeCommands || !(await sandboxAvailable()) ? undefined : acrossRepos ? await folderConfinement(work.worktree, treesOf(work), work.repo) : await confinement(repoRoot, work.inPlace);
     const only = work.only?.map((file) => path.join(repoRoot, file));
     const mayWrite = (file: string): boolean => allowed !== null && file.startsWith(allowed) && (only === undefined || only.includes(file));
 
     // A verifier or a branch namer changes nothing that counts: no diff to report, no files to claim, no edits allowed.
     const builds = work.role === 'build' && !work.inPlace;
-    const diffs = new DiffReporter(work.worktree, work.baseRef, (stat, paths) => {
+    const diffs = new DiffReporter(work, (stat, paths) => {
       if (!builds) return;
       log.append(laneId, { type: 'diff.updated', data: { ...stat, paths: paths.slice(0, PATHS_MAX) } });
       this.collisions.observeDiff(laneId, paths);
@@ -404,7 +423,7 @@ export class LaneService {
     this.diffs.set(laneId, diffs);
     try {
       return await runtime.run({
-        cwd: work.worktree,
+        cwd: cwdOf(work),
         prompt: work.prompt,
         resume: work.resume,
         model: work.model,
@@ -419,7 +438,10 @@ export class LaneService {
         },
         tools: work.tools,
         offLimits: work.offLimits,
+        readable: work.repo ? [work.worktree] : undefined,
         beforeEdit: async (file) => {
+          const outside = builds && acrossRepos ? await outsideItsRepos(repoRoot, treesOf(work), file) : null;
+          if (outside) return { proceed: false, reason: outside };
           if (builds) return this.collisions.beforeEdit(laneId, file);
           if (allowed) return mayWrite(file) ? { proceed: true } : { proceed: false, reason: `This session may only write ${writable(work)}. It never changes code.` };
           return { proceed: false, reason: work.role === 'name' ? 'A branch namer only reports how the branch is named; it changes no files.' : 'A verifier proves; it does not change the code. Report what you found instead.' };
@@ -470,15 +492,17 @@ class DiffReporter {
   private queued = false;
   private chain: Promise<void> = Promise.resolve();
 
+  /** The commits to measure from, by repo, where other work has been merged in. */
+  private readonly since = new Map<string, string>();
+
   constructor(
-    private readonly worktree: string,
-    private baseRef: string,
+    private readonly lane: Folder,
     private readonly report: (stat: DiffStat, paths: string[]) => void,
   ) {}
 
-  /** Another lane's work was merged in: count this lane's own changes from that point. */
-  measureFrom(ref: string): void {
-    this.baseRef = ref;
+  /** Another lane's work was merged in: count this lane's own changes in that repo from that point. */
+  measureFrom(repo: string, ref: string): void {
+    this.since.set(repo, ref);
   }
 
   schedule(): void {
@@ -487,7 +511,7 @@ class DiffReporter {
     this.chain = this.chain.then(async () => {
       this.queued = false;
       try {
-        const { paths, ...stat } = await diffStat(this.worktree, this.baseRef);
+        const { paths, ...stat } = await measureFolder(this.lane, this.since);
         const key = JSON.stringify({ ...stat, paths });
         if (key === this.last) return;
         this.last = key;
@@ -543,14 +567,37 @@ const instructionsFor = (work: Work): string =>
 const worktreeInstructions = (work: Work): string =>
   [
     'You are running as a background lane in Factree, a software factory. A human is watching your progress live but is not at this terminal.',
-    `You are in your own git worktree on branch ${work.branch}. Stay inside it. Other lanes are working on other tasks in their own worktrees at the same time.`,
-    work.role === 'build'
-      ? 'When the work is done and checked, commit it on this branch with a clear message. Do not push, and do not switch branches.'
-      : work.role === 'name'
-        ? 'You are finding how a branch is named, not building: do not edit or commit anything, do not push, and do not switch, create or rename branches.'
-        : 'You are verifying, not building: do not edit, fix or commit anything, and do not switch branches.',
+    ...(work.repos ? acrossReposInstructions(work, work.repos) : [`You are in your own git worktree on branch ${work.branch}. Stay inside it. Other lanes are working on other tasks in their own worktrees at the same time.`]),
+    work.role === 'build' && work.repos && !work.repo
+      ? 'Do not commit, push or switch branches: when you finish, Factree commits your work in every repo you changed.'
+      : work.role === 'build'
+        ? 'When the work is done and checked, commit it on this branch with a clear message. Do not push, and do not switch branches.'
+        : work.role === 'name'
+          ? 'You are finding how a branch is named, not building: do not edit or commit anything, do not push, and do not switch, create or rename branches.'
+          : 'You are verifying, not building: do not edit, fix or commit anything, and do not switch branches.',
     ...(work.unattendedMs !== undefined ? ['Nobody is asked for permission here: anything that needs it is refused. Your time is short, so do only what you were asked and finish.'] : []),
     `If you start anything that listens on a port (a dev server, a test database), use ports ${work.ports[0]}-${work.ports[1]} only; PORT is set to ${work.ports[0]}. Stop whatever you started before you finish.`,
     'Shell commands run in a sandbox, and asking to leave it interrupts the human. Do not ask in order to list or stop processes: start servers as background tasks and stop them as tasks. A browser cannot start inside the sandbox. If you need one, start headless Chrome once, as a background task with a debugging port from your range, and drive that same one from ordinary sandboxed commands for the rest of the session.',
     'Keep a todo list for multi-step work so your progress is visible.',
   ].join('\n');
+
+/** Where a lane of a multi-repo workspace is, and which of the repos around it are its to change. */
+function acrossReposInstructions(work: Work, repos: LaneRepo[]): string[] {
+  if (repos.length === 0) return ['You are in an empty folder of your own. Stay inside it.'];
+  const names = repos.map((repo) => repo.name);
+  const others = names.filter((name) => name !== work.repo).map((name) => `../${name}`);
+  const where = work.repo
+    ? [
+        `You are in your own git worktree of the repo ${work.repo}, on branch ${work.branch}. Change files in this repo only.`,
+        ...(others.length > 0 ? [`The other repos of the workspace are beside it, as this build has them so far: ${others.join(', ')}. Read them there; they cannot be changed, also not by a shell command.`] : []),
+      ]
+    : [
+        `You are in a folder of your own that holds a git worktree of every repo of the workspace: ${names.join(', ')}. The folder itself is in no repo, so run git inside one of them.`,
+        ...(work.role === 'build' ? [`Each is on branch ${work.branch}. Change files inside these repos only.`] : []),
+      ];
+  return [
+    ...where,
+    'The files beside the repos are copies of those in the root folder of the workspace.',
+    `Stay inside ${work.worktree}. Other lanes are working on other tasks in folders of their own at the same time.`,
+  ];
+}
