@@ -4,6 +4,7 @@
 import { isPlanning, planIsReady } from '../../shared/build.ts';
 import { isLive, projectLine } from '../../shared/lanes.ts';
 import { isApproved, projectSpecs, type SpecView } from '../../shared/specs.ts';
+import { workOf } from '../../shared/work.ts';
 import type { EventLog } from '../eventlog/store.ts';
 import { LaneError } from '../lanes/errors.ts';
 import type { LaneService } from '../lanes/service.ts';
@@ -59,7 +60,7 @@ export class SpecBuilds {
     return this.tasks.retry(specId, taskId);
   }
 
-  /** A scenario came back red: start a lane, on top of the verified work, to make it hold. */
+  /** A scenario came back red: start a lane, on top of the verified work, to make it hold. It may change every repo. */
   sendBack(specId: string, scenarioId: string): Promise<string> {
     const spec = this.approved(specId);
     const scenario = spec.scenarios.find((candidate) => candidate.id === scenarioId);
@@ -84,7 +85,7 @@ export class SpecBuilds {
       .filter((line, index, all) => line !== '' || all[index - 1] !== '')
       .join('\n');
     // A merged lane's branch is gone, but its work is in the user's branch: start from there.
-    return this.lanes.start(prompt, { specId: spec.id, from: verified.closed === 'merged' ? undefined : verified.branch });
+    return this.lanes.start(prompt, { specId: spec.id, from: verified.closed === 'merged' ? undefined : workOf(verified) });
   }
 
   /** The spec, approved: a ready draft is approved by this key; a draft with something open is refused. */
