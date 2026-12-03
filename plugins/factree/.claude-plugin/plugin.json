@@ -1,6 +1,6 @@
 {
   "name": "factree",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "license": "MIT",
   "description": "The skills of the Factree software factory: turn any requirement into a spec grounded in your code, plan its build as tasks for parallel agents, ready to build, prove and watch on The Line."
 }

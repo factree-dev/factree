@@ -8,7 +8,7 @@
 
 Type a sentence. Factree writes the spec, plans it, builds it with parallel agents, proves every scenario and opens the pull request. It stops only when it needs you.
 
-[![version](https://img.shields.io/badge/version-0.20.0-black)](plugins/factree/.claude-plugin/plugin.json)
+[![version](https://img.shields.io/badge/version-0.21.0-black)](plugins/factree/.claude-plugin/plugin.json)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [Quick start](#quick-start) · [How it works](#how-it-works) · [The screens](#the-screens) · [The plugin](#the-plugin) · [Develop](#develop)

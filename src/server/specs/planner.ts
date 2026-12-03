@@ -16,7 +16,7 @@ import { LaneError } from '../lanes/errors.ts';
 import type { LaneService } from '../lanes/service.ts';
 import type { SessionTool } from '../runtime/runtime.ts';
 import { specKey } from './parse.ts';
-import { DESIGN_FILE, TASKS_FILE, parsePlan, planProblem, recordsAnswer, withDecision } from './plan.ts';
+import { DESIGN_FILE, TASKS_FILE, parsePlan, planProblem, recordsAnswer, withDecision, withRepos, type ParsedPlan } from './plan.ts';
 
 export const ASK_TOOL = 'ask_user';
 export const CHECK_PLAN_TOOL = 'check_plan';
@@ -42,6 +42,26 @@ const writes = (specId: string): { inPlace: string; only: string[] } => ({
 });
 
 const beingBuilt = (events: FactoryEvent[], specId: string): boolean => projectLine(events).lanes.some((lane) => lane.specId === specId && lane.role === 'build' && isLive(lane));
+
+/** What a planner is told. `repos` names the repos of a multi-repo workspace; null when it is one repo. */
+function briefOf(spec: SpecView, repos: string[] | null): string {
+  return [
+    `Plan ${specKey(spec.id)} · ${spec.title}`,
+    '',
+    `Plan the build of the approved spec at ${spec.path}: write ${specFile(spec.id, DESIGN_FILE)} and ${specFile(spec.id, TASKS_FILE)}. Several build agents will then build the tasks in parallel, each briefed with the spec, your design and its own task only.`,
+    '',
+    'Use the factree:plan skill and follow it, with these differences, because you are running inside Factree and nobody is at a terminal:',
+    `- Put a decision you need confirmed to the person through the ${ASK_TOOL} tool, one call per decision, each with your recommended answer. ${MAX_QUESTIONS} questions at most. Everything else is your call.`,
+    `- Check the two files with the ${CHECK_PLAN_TOOL} tool when they are written.`,
+    ...(repos ? [`- This folder is in no git repository: it holds the repositories ${repos.join(', ')}. Write every path from this folder, so it starts with the repository's name, and give each task files of exactly one repository.`] : []),
+    `- Write those two files and nothing else. Never change ${spec.path}, never write code, never commit.`,
+    '- Build agents start by themselves when you finish. Give a one-sentence report and stop.',
+    '',
+    `The spec (${spec.path}):`,
+    '',
+    spec.text,
+  ].join('\n');
+}
 
 export class Planner {
   private readonly planning = new Map<string, Planning>();
@@ -87,25 +107,9 @@ export class Planner {
     let started = () => {};
     const ready = new Promise<void>((resolve) => (started = resolve));
 
-    const prompt = [
-      `Plan ${specKey(spec.id)} · ${spec.title}`,
-      '',
-      `Plan the build of the approved spec at ${spec.path}: write ${specFile(spec.id, DESIGN_FILE)} and ${specFile(spec.id, TASKS_FILE)}. Several build agents will then build the tasks in parallel, each briefed with the spec, your design and its own task only.`,
-      '',
-      'Use the factree:plan skill and follow it, with these differences, because you are running inside Factree and nobody is at a terminal:',
-      `- Put a decision you need confirmed to the person through the ${ASK_TOOL} tool, one call per decision, each with your recommended answer. ${MAX_QUESTIONS} questions at most. Everything else is your call.`,
-      `- Check the two files with the ${CHECK_PLAN_TOOL} tool when they are written.`,
-      `- Write those two files and nothing else. Never change ${spec.path}, never write code, never commit.`,
-      '- Build agents start by themselves when you finish. Give a one-sentence report and stop.',
-      '',
-      `The spec (${spec.path}):`,
-      '',
-      spec.text,
-    ].join('\n');
-
     this.starting.add(spec.id);
     try {
-      laneId = await this.lanes.start(prompt, {
+      laneId = await this.lanes.start(briefOf(spec, await this.repos()), {
         role: 'plan',
         title: `Plan ${spec.id}`,
         specId: spec.id,
@@ -192,8 +196,7 @@ export class Planner {
         description: `Check the ${DESIGN_FILE} and ${TASKS_FILE} you have written. Says whether build agents can start from them, or what stops them.`,
         fields: {},
         handle: async () => {
-          const plan = await this.readFiles(spec.id);
-          const problem = this.problemOf(plan, spec);
+          const { plan, problem } = await this.check(spec);
           return problem === null ? `Ready: ${plan.tasks.length} ${plan.tasks.length === 1 ? 'task' : 'tasks'}, every scenario covered.` : `Not ready: ${problem}.`;
         },
       },
@@ -205,10 +208,10 @@ export class Planner {
     const spec = projectSpecs(this.log.since(0)).specs.find((candidate) => candidate.id === planning.specId);
     if (!spec) return;
     await this.recordAnswers(planning);
-    const plan = await this.readFiles(planning.specId);
+    const { plan, problem } = await this.check(spec);
     this.log.append(specSubject(planning.specId), {
       type: 'spec.planned',
-      data: { laneId, behaviourHash: planning.behaviourHash, design: plan.design, tasks: plan.tasks, problem: this.problemOf(plan, spec) },
+      data: { laneId, behaviourHash: planning.behaviourHash, design: plan.design, tasks: plan.tasks, problem },
     });
   }
 
@@ -226,12 +229,18 @@ export class Planner {
     if (changed) await writeFile(file, design);
   }
 
-  private async readFiles(specId: string) {
-    const read = (name: string) => readFile(path.join(this.workspace.root, specFile(specId, name)), 'utf8').catch(() => null);
-    return parsePlan(await read(DESIGN_FILE), await read(TASKS_FILE));
+  /** The names of the workspace's repos as they are now; null when it is one repo. */
+  private async repos(): Promise<string[] | null> {
+    return this.workspace.multi ? (await this.workspace.repos()).map((repo) => repo.name) : null;
   }
 
-  private problemOf(plan: ReturnType<typeof parsePlan>, spec: SpecView): string | null {
-    return planProblem(plan, spec.scenarios.map((scenario) => scenario.id), (file) => existsSync(path.join(this.workspace.root, file)));
+  /** The plan as it is on disk, each task with its repo, and what stops build agents from starting on it. */
+  private async check(spec: SpecView): Promise<{ plan: ParsedPlan; problem: string | null }> {
+    const read = (name: string) => readFile(path.join(this.workspace.root, specFile(spec.id, name)), 'utf8').catch(() => null);
+    const plan = parsePlan(await read(DESIGN_FILE), await read(TASKS_FILE));
+    const repos = await this.repos();
+    const exists = (file: string) => existsSync(path.join(this.workspace.root, file));
+    const problem = planProblem(plan, spec.scenarios.map((scenario) => scenario.id), exists, repos);
+    return { plan: repos ? { ...plan, tasks: withRepos(plan.tasks, repos) } : plan, problem };
   }
 }
