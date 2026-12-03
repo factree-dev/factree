@@ -46,6 +46,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.repo {
+  flex: none;
+  margin-left: 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--soft);
+}
 .covers,
 .log {
   margin-top: 4px;

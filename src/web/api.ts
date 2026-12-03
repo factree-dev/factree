@@ -3,6 +3,8 @@
 export interface Meta {
   repo: string;
   root: string;
+  /** The repos of a multi-repo workspace by name, or null when one repo is served. */
+  repos: string[] | null;
   runtime: string;
   permissionMode: string;
   maxLanes: number;

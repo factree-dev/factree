@@ -153,6 +153,17 @@
   color: var(--lime);
   font-weight: 600;
 }
+.prs {
+  margin: 6px 0;
+  padding-left: 24px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.after {
+  margin-left: 16px;
+  color: var(--muted);
+}
 .unshipped {
   color: var(--amber-soft);
 }

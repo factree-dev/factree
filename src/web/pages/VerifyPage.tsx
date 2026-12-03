@@ -8,7 +8,7 @@ import { ScenarioTile } from '../components/ScenarioTile.tsx';
 import { SessionDock, type DockShared } from '../components/SessionDock.tsx';
 import { NO_SESSION, verifyAgentOf } from '../dock.ts';
 import { go, useKeys } from '../hooks.ts';
-import { specHold } from '../standing.ts';
+import { isOffered, pullRequests, specHold, unopened } from '../standing.ts';
 import { specKey } from '../tone.ts';
 import styles from './VerifyPage.module.css';
 
@@ -81,16 +81,7 @@ export function VerifyStep({ spec, lanes, dock }: { spec: SpecView; lanes: LaneV
             <p className={styles.lede}>
               The verifier reads only the spec and the running app. It never saw how the code was written, so it cannot grade its own homework.
             </p>
-            {spec.pr ? (
-              <p className={styles.shipped}>
-                Every scenario is proved, so a pull request opened by itself:{' '}
-                <a href={spec.pr.url} target="_blank" rel="noreferrer">
-                  #{spec.pr.number} on GitHub →
-                </a>
-              </p>
-            ) : (
-              spec.prSkipped && total > 0 && passed === total && <p className={styles.unshipped}>No pull request was opened: {spec.prSkipped}.</p>
-            )}
+            <Shipped spec={spec} proved={total > 0 && passed === total} />
           </div>
         </div>
 
@@ -135,6 +126,50 @@ export function VerifyStep({ spec, lanes, dock }: { spec: SpecView; lanes: LaneV
           </>
         }
       />
+    </>
+  );
+}
+
+/** The pull requests that opened by themselves, in the order to merge them, and why any did not. */
+function Shipped({ spec, proved }: { spec: SpecView; proved: boolean }) {
+  const { lines, together } = pullRequests(spec);
+  const offered = isOffered(spec);
+  const [only] = lines;
+  return (
+    <>
+      {!offered && proved && spec.prSkipped && <p className={styles.unshipped}>No pull request was opened: {spec.prSkipped}.</p>}
+      {only && lines.length === 1 && (
+        <p className={styles.shipped}>
+          {offered ? 'Every scenario is proved, so a pull request opened by itself:' : 'Opened for an earlier run:'}{' '}
+          <a href={only.url} target="_blank" rel="noreferrer">
+            {only.name} on GitHub →
+          </a>
+        </p>
+      )}
+      {lines.length > 1 && (
+        <div className={styles.shipped}>
+          {offered ? `Every scenario is proved, so ${lines.length} pull requests opened by themselves. Merge them in this order:` : 'Opened for an earlier run, to merge in this order:'}
+          <ol className={styles.prs}>
+            {lines.map((line) => (
+              <li key={line.name}>
+                <a href={line.url} target="_blank" rel="noreferrer">
+                  {line.name}
+                </a>
+                {line.after.length > 0 && <span className={styles.after}>after {line.after.join(', ')}</span>}
+              </li>
+            ))}
+          </ol>
+          {together.map((note) => (
+            <div key={note}>{note}</div>
+          ))}
+        </div>
+      )}
+      {proved &&
+        unopened(spec).map((line) => (
+          <p key={line} className={styles.unshipped}>
+            {line}
+          </p>
+        ))}
     </>
   );
 }

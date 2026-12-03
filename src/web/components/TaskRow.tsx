@@ -11,7 +11,7 @@ interface Props {
   onSelect: () => void;
 }
 
-/** One task of a build: what it is, which scenarios it covers, and where its agent stands. */
+/** One task of a build: what it is, which scenarios it covers, its repo when there are several, and where its agent stands. */
 export function TaskRow({ build, task, lanes, selected, onSelect }: Props) {
   const lane = lanes.find((candidate) => candidate.id === task.laneId);
   const [words, color] = taskStanding(build, task, lanes);
@@ -22,6 +22,7 @@ export function TaskRow({ build, task, lanes, selected, onSelect }: Props) {
           <span className={styles.id}>{task.id}</span>
           <span className={styles.sep}>·</span>
           <span className={styles.name}>{task.name}</span>
+          {task.repo && <span className={styles.repo}>{task.repo}</span>}
         </div>
         <div className={styles.covers}>covers {task.covers.join(', ') || 'nothing'}</div>
         {lane && (

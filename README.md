@@ -23,6 +23,7 @@ Type a sentence. Factree writes the spec, plans it, builds it with parallel agen
 - **No approval clicks.** Each step hands on to the next. Only an open question, a permission or a spec you edited by hand waits for you.
 - **Parallel builds.** One agent per task, each in its own git worktree. Agents that want the same file take turns.
 - **Proved, not claimed.** A fresh verifier that never saw the build proves each scenario with evidence.
+- **One repo or several.** Start it in a repo, or in the folder above your repos: one spec can then change several of them.
 - **You can always step in.** Every agent's whole session is in one dock: answer, message, interrupt, stop or take over.
 - **Your repo stays yours.** Specs, worktrees and the event log live in `.factree/`, outside git. Factree never merges.
 
@@ -39,6 +40,8 @@ npm run build
 cd /path/to/any/git/repo
 node /path/to/factree/dist/server/cli.js     # what `npx factree` will run once published
 ```
+
+To work across repos that sit side by side, start it in the folder above them: see [Several repos](#several-repos).
 
 Options: `--port <n>`, `--no-open`, `--max-lanes <n>`, `--permission-mode acceptEdits|default|auto|bypassPermissions`, `--use-api-key`, `--ask-before-commands`, `--no-pr`.
 `factree check [id]` validates specs; `factree approve <id>` approves one from a terminal.
@@ -119,6 +122,30 @@ left out when there is none. A branch that Factree did not push for the spec is 
 No pull request is opened, and the Verify step says why, when the repo has no `origin`, `gh` is missing or not
 signed in, or your branch is not on `origin`. `--no-pr` turns the step off. Factree never merges a build: with no pull
 request, the Build step names the branch that holds it, for you to merge yourself.
+
+### Several repos
+
+Start Factree in a folder that is in no git repo and has git repos directly below it, and it serves them all as one
+workspace, with `.factree/` in that folder. Started inside one of the repos, it serves that repo alone, as ever.
+
+- **Which repos belong:** the folders directly below that have their own git directory and at least one commit, read
+  again each time an agent starts. The terminal names them, and any folder left out with the reason.
+- **Plan:** each task changes exactly one repo, and its `touches` start with the repo's name
+  (`backend/app/links.rb`). A task that touches no file, two repos or a file in no repo builds nothing, and the Plan
+  step says why.
+- **Build and Verify:** every agent's folder is laid out like the root folder: each repo under its own name, as a git
+  worktree with the work combined there so far, or else the commit you have checked out, beside copies of the root's
+  own files whose names do not start with a dot. Subfolders that are not repos are not copied. A task's agent changes
+  its own repo and can read the others. The build is verified once, as a whole, when the last task of every repo
+  has landed. A fix sent back from Verify may change every repo.
+- **Pull requests:** one in each repo the build changed, against the branch checked out there, its branch named by
+  that repo's own rules. Factree checks every changed repo before it pushes anything: if one cannot take a pull
+  request, none open, and the Verify step names it and says why. If a push is refused after that, the pull requests
+  that did open stay; verify again (`V`) to open the missing one. With more than one, each description lists them
+  all under "Merge in this order".
+- **Discard and delete** clear up in every repo.
+- **On the pages,** the top bar names the folder and its number of repos, each task shows its repo, and pull requests
+  read "backend #12".
 
 ### Sessions
 
@@ -234,16 +261,20 @@ files its task touches; a task whose name contains `[fail]` fails until retried,
 ```
 src/shared/     event vocabulary and the projections: lanes, race numbers, specs with their plan, build and
                 scoreboard; build.ts says where a plan and a build stand and which tasks may start;
-                pushed.ts says which branches of origin Factree pushed for a spec
+                pushed.ts says which branches of origin Factree pushed for a spec; work.ts where a lane's work is,
+                repo by repo; merge-order.ts in which order a build's pull requests are merged
                 (pure; used by server and UI); home.ts owns the paths of `.factree/` and its specs folder
 src/server/
   eventlog/     append-only SQLite log + subscriptions
-  git/          repo discovery, worktrees, diff stats
+  git/          repo.ts (repo discovery, worktrees, diff stats),
+                workspace.ts (what is served: one repo, or a folder and the repos directly below it)
   runtime/      the agent seam: runtime.ts (interface), claude.ts (Agent SDK), fake.ts,
                 session-env.ts (which credential a lane bills), off-limits.ts (paths a session may not read),
-                session-temp.ts (the agents' temp folder, readable unasked)
+                session-temp.ts (the agents' temp folder, readable unasked),
+                readable.ts (other folders a session may read unasked: the repos beside its own)
   lanes/        service.ts (lifecycle: worktree → session → events → outcome), slots.ts (lane cap),
-                confinement.ts (what the shell commands of a lane in the checkout may write),
+                folders.ts (a lane's folder, with a worktree per repo: laid out, committed, measured, removed),
+                confinement.ts (what a lane's shell commands and edits may change),
                 collisions.ts + radar.ts (who holds which file, who waits), landing.ts (discard),
                 tasks.ts (a build of a plan: starts task lanes in order, combines what lands into one build)
   specs/        parse.ts (spec reader), validate.ts (errors, warnings, vague words), watcher.ts (files -> log),
@@ -252,7 +283,8 @@ src/server/
                 task-brief.ts (what one task's agent is told), builds.ts (plan or build, retry, resume, send back),
                 deleter.ts (delete a spec: forget it, stop its agents, remove its folder, worktrees and branches)
   verify/       verifier.ts (fresh-context verify lanes), prompt.ts (what the verifier is told)
-  ship/         pull-requests.ts (push a proved build, open its pull request), pr-body.ts (what it says),
+  ship/         pull-requests.ts (which repos a proved build changed, checked first, then opened in merge order),
+                repo-pull-request.ts (one repo's checks, push and pull request), pr-body.ts (what it says),
                 namer.ts (the agent that reads the written rules and picks the type), branch-name.ts (decides the name),
                 branch-style.ts (patterns, and the one the merged branches share), free-branch.ts (a name free on origin)
   http/         JSON API, SSE stream, static UI

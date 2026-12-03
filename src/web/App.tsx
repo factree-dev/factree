@@ -104,7 +104,7 @@ export function App() {
     <div className={styles.app}>
       <Sidebar specs={specs.specs} lanes={lanes} current={onSpec ? specId : undefined} onHome={place !== 'spec'} collapsed={collapsed} onToggle={toggle} />
       <div className={styles.content}>
-        <Header repo={meta?.repo ?? '…'} connection={connection} waiting={waiting.length} waitingHref={waitingHref} onFollowWaiting={followWaiting} spend={money(spend)} />
+        <Header repo={meta?.repo ?? '…'} repos={meta?.repos?.length} connection={connection} waiting={waiting.length} waitingHref={waitingHref} onFollowWaiting={followWaiting} spend={money(spend)} />
         {place === 'spec' ? (
           <SpecShell specs={specs.specs} lanes={lanes} specId={specId} part={part} connection={connection} onDelete={() => open !== undefined && setDeleting(open)} />
         ) : (
