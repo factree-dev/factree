@@ -22,6 +22,8 @@ export class TaskBuilds {
     private readonly log: EventLog,
     private readonly lanes: LaneService,
     private readonly brief: TaskBrief,
+    /** The model of a task's first agent. Absent: the person's Claude Code default. */
+    private readonly buildModel?: string,
   ) {}
 
   /** Follow every task lane to its end: combine what landed, then start what was waiting for it. Returns the unsubscribe. */
@@ -92,6 +94,8 @@ export class TaskBuilds {
       buildNo: build.no,
       // On top of everything combined so far; the first tasks start from the user's HEAD.
       from: headOf(build, lanes)?.branch,
+      // A second attempt does not repeat the weakness of the first: it runs on the person's default.
+      model: again ? undefined : this.buildModel,
     });
   }
 

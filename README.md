@@ -59,6 +59,7 @@ The app opens in your browser. Type what you want built. **There is no plugin to
 | `--port <n>` | port to listen on (default 4747, or the next free one) |
 | `--no-open` | do not open the browser |
 | `--max-lanes <n>` | agents that may run at once (default 6) |
+| `--build-model <m>` | model that build agents start on (default `sonnet`); `default` means your Claude Code default |
 | `--permission-mode <m>` | `acceptEdits` (default), `default`, `auto` or `bypassPermissions` |
 | `--no-pr` | do not open a pull request when a build is proved |
 | `--ask-before-commands` | ask before each shell command an agent runs |
@@ -127,7 +128,7 @@ More in [the guide](docs/guide.md#the-plugin).
 <details>
 <summary><b>What does it cost to run?</b></summary>
 
-Agents use your Claude Code login, like your own terminal sessions. An `ANTHROPIC_API_KEY` in your shell is ignored unless you pass `--use-api-key`. The top bar shows what agents have spent.
+Agents use your Claude Code login, like your own terminal sessions. An `ANTHROPIC_API_KEY` in your shell is ignored unless you pass `--use-api-key`. Build agents start on `sonnet` to spend less, and second attempts use your default model. The top bar shows what agents have spent.
 </details>
 
 <details>
@@ -166,7 +167,8 @@ instead: its `design.md` and `tasks.md` are used as the plan, each line `questio
 files its task touches; a task whose name contains `[fail]` fails until retried, and two whose names contain
 `[clash]` do not combine. The scripted branch namer reads lines like "Name branches `feature/<description>`"; set
 `FACTREE_FAKE_NAMING` to its report as JSON (`{"type":"fix","claude_rule":"work/{id}"}`), or to `fail`, to script it.
-`FACTREE_FAKE_STEP_MS` sets the pause between steps.
+`FACTREE_FAKE_STEP_MS` sets the pause between steps. A scripted agent reports the model it was given, or `fake-model`
+when it was given none.
 
 <details>
 <summary><b>Layout</b>: where things live</summary>

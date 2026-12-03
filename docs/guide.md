@@ -140,6 +140,10 @@ remembers both sizes.
 - **The verifier** cannot edit files, and the build's worktree, `.factree/specs/`, the event log and Claude
   Code's session transcripts are fenced off from its file tools and shell commands. It is briefed by Purpose, Scope,
   Requirements and Sketch only, never Code, Decisions or Observations.
+- **The model:** build agents start on `sonnet`, to spend less; `--build-model <m>` names another model, and
+  `--build-model default` means your Claude Code default. A second attempt (a retried task, a scenario sent back from
+  Verify) always runs on your default, and so do the spec writer, the planner, the verifier and the branch namer. A
+  resumed agent keeps the model it was started with.
 - **Several agents at once:** up to `--max-lanes` run together (default 6); the rest queue. Before an agent
   edits a file another running agent got to first, it is paused until that one finishes, then builds on its
   work. Each gets ten ports of its own (`PORT`, `FACTREE_LANE_PORTS`).

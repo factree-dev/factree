@@ -22,6 +22,8 @@ Usage: npx factree [options]        start the factory for this repo and open The
   --port <n>              port to listen on (default 4747, or the next free one)
   --no-open               do not open the browser
   --max-lanes <n>         lanes that may run at once; more wait their turn (default 6)
+  --build-model <m>       model that build agents start on (default sonnet); "default" means your
+                          Claude Code default, which retries and fixes always use
   --permission-mode <m>   how lanes ask before acting: acceptEdits (default), default,
                           auto, bypassPermissions
   --no-pr                 do not open a pull request when a build is proved; its branch is left for you
@@ -42,6 +44,7 @@ async function main(): Promise<void> {
       'no-open': { type: 'boolean', default: false },
       'permission-mode': { type: 'string', default: 'acceptEdits' },
       'max-lanes': { type: 'string', default: '6' },
+      'build-model': { type: 'string', default: 'sonnet' },
       'no-pr': { type: 'boolean', default: false },
       'ask-before-commands': { type: 'boolean', default: false },
       'use-api-key': { type: 'boolean', default: false },
@@ -68,6 +71,8 @@ async function main(): Promise<void> {
 
   const maxLanes = Number(values['max-lanes']);
   if (!(Number.isInteger(maxLanes) && maxLanes > 0)) fail(`--max-lanes must be a whole number above zero, got "${values['max-lanes']}".`);
+  const buildModel = values['build-model'].trim();
+  if (buildModel === '') fail('--build-model must name a model, or be "default".');
 
   const repoRoot = await findRepoRoot(process.cwd());
   if (!repoRoot) fail('Not inside a git repository. Run factree from a repo (lanes work in git worktrees).');
@@ -82,6 +87,7 @@ async function main(): Promise<void> {
     runtime,
     permissionMode,
     maxLanes,
+    buildModel: buildModel === 'default' ? undefined : buildModel,
     askBeforeCommands: values['ask-before-commands'],
     pullRequests: values['no-pr'] ? false : undefined,
     webRoot: path.resolve(import.meta.dirname, '../web'),
@@ -90,7 +96,7 @@ async function main(): Promise<void> {
   const listening = await listen(app.server, port ?? 4747, port === undefined ? PORT_ATTEMPTS : 1);
   const url = `http://localhost:${listening}`;
   await writeFile(serverFile(repoRoot), JSON.stringify({ port: listening, pid: process.pid }));
-  console.log(`\n  factree · ${path.basename(repoRoot)}\n  The Line → ${url}\n  runtime ${runtime.name} · up to ${maxLanes} lanes · permissions ${permissionMode} · billing ${values['use-api-key'] ? 'API key' : 'Claude login'}\n`);
+  console.log(`\n  factree · ${path.basename(repoRoot)}\n  The Line → ${url}\n  runtime ${runtime.name} · up to ${maxLanes} lanes · permissions ${permissionMode} · billing ${values['use-api-key'] ? 'API key' : 'Claude login'} · build model ${buildModel}\n`);
   if (!values['no-open']) openBrowser(url);
 
   let closing = false;
