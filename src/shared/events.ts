@@ -140,6 +140,8 @@ export type FactoryOnlyEvent =
         /** In a multi-repo workspace only: the one repo a task lane may change, and every repo of the lane's folder. */
         repo?: string;
         repos?: LaneRepo[];
+        /** The model asked for; absent means the person's Claude Code default. The one that ran is in `session.started`. */
+        model?: string;
       };
     }
   /**

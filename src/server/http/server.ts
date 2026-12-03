@@ -34,6 +34,8 @@ export interface HttpOptions {
   approver: string;
   writer: SpecWriter;
   verifier: Verifier;
+  /** The model of a build agent started from a bare prompt. Absent: the person's Claude Code default. */
+  buildModel?: string;
   /** Worked out per request: a repo may have come or gone. */
   meta: () => Promise<Meta>;
   webRoot: string;
@@ -79,7 +81,7 @@ async function handle(options: HttpOptions, request: IncomingMessage, response: 
   if (route === 'POST /api/lanes') {
     const body = await readJson(request);
     if (typeof body.prompt !== 'string') throw new HttpError(400, 'Expected { prompt }.');
-    return json(response, 201, { laneId: await options.lanes.start(body.prompt) });
+    return json(response, 201, { laneId: await options.lanes.start(body.prompt, { model: options.buildModel }) });
   }
 
   const stop = /^POST \/api\/lanes\/([\w-]+)\/stop$/.exec(route);

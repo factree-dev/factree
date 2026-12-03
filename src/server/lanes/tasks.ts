@@ -28,6 +28,8 @@ export class TaskBuilds {
     private readonly lanes: LaneService,
     private readonly brief: TaskBrief,
     private readonly workspace: Workspace,
+    /** The model of a task's first agent. Absent: the person's Claude Code default. */
+    private readonly buildModel?: string,
   ) {}
 
   /**
@@ -119,6 +121,8 @@ export class TaskBuilds {
       repo: task.repo,
       // On top of everything combined so far, in every repo; the first tasks start from the user's HEAD.
       from: head && workOf(head),
+      // A second attempt does not repeat the weakness of the first: it runs on the person's default.
+      model: again ? undefined : this.buildModel,
     });
     // The shutdown began while it was starting, and may have stopped the other lanes before this one existed.
     if (this.closing) await this.lanes.end([laneId]);

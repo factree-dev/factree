@@ -66,6 +66,8 @@ export interface LanePlan {
    * long after it gets its slot.
    */
   unattendedMs?: number;
+  /** The model to run on, also when resumed. Without it, the person's Claude Code default. */
+  model?: string;
 }
 
 /**
@@ -93,6 +95,7 @@ interface Work {
   tools?: SessionTool[];
   offLimits?: string[];
   unattendedMs?: number;
+  model?: string;
   n: number;
   title: string;
   prompt: string;
@@ -193,6 +196,7 @@ export class LaneService {
       tools: plan.tools,
       offLimits: plan.offLimits,
       unattendedMs: plan.unattendedMs,
+      model: plan.model,
       n,
       title: plan.title ?? titleOf(text),
       prompt: text,
@@ -238,10 +242,12 @@ export class LaneService {
 
     const said = text?.trim() ?? '';
     const message = said || again.carryOn || 'Carry on from where you stopped. Your session was cut off; nothing else has changed.';
-    const { n, title, worktree, branch, baseRef, repo, repos, specId } = created.data;
+    const { n, title, worktree, branch, baseRef, repo, repos, specId, model } = created.data;
     const work: Work = {
       role: lane.role,
       specId,
+      // What it was started with, whatever this server's build model is now.
+      model,
       n,
       title,
       prompt: fresh ? [created.data.prompt, said].filter(Boolean).join('\n\n') : message,
@@ -420,6 +426,7 @@ export class LaneService {
         cwd: cwdOf(work),
         prompt: work.prompt,
         resume: work.resume,
+        model: work.model,
         instructions: instructionsFor(work),
         env: { PORT: String(work.ports[0]), FACTREE_LANE: String(work.n), FACTREE_LANE_PORTS: work.ports.join('-') },
         shell,

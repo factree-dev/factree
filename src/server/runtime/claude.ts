@@ -129,7 +129,8 @@ export class ClaudeRuntime implements Runtime {
     return result ?? { ok: false, error: 'the session ended without a result' };
   }
 
-  private options(request: SessionRequest, abortController: AbortController): Options {
+  /** What the SDK is given for one session. Not private, so a test can read it without a model call. */
+  options(request: SessionRequest, abortController: AbortController): Options {
     const plan = new PlanTracker();
     const lent = request.tools ?? [];
 
@@ -174,6 +175,7 @@ export class ClaudeRuntime implements Runtime {
     return {
       cwd: request.cwd,
       resume: request.resume,
+      model: request.model,
       includePartialMessages: true,
       env: { ...sessionEnv(process.env, this.useApiKey), ...request.env },
       abortController,

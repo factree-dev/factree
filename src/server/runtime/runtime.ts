@@ -47,6 +47,8 @@ export interface SessionRequest {
   env: Record<string, string>;
   /** Continue this earlier session (its id) instead of starting a new one. `prompt` is then the next thing said to it. */
   resume?: string;
+  /** The model to run on. Without it, the runtime's own default. */
+  model?: string;
   /** Extra tools for this session. */
   tools?: SessionTool[];
   /** Absolute paths the session must not read or search (other sessions' transcripts, other worktrees). */
