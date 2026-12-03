@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { CollisionEnd } from '../../shared/events.ts';
+import type { Tree } from '../../shared/work.ts';
 import type { EventLog } from '../eventlog/store.ts';
 import { mergeInto } from '../git/repo.ts';
 import type { EditVerdict } from '../runtime/runtime.ts';
@@ -13,7 +14,8 @@ import { Radar } from './radar.ts';
 export interface LaneInfo {
   n: number;
   worktree: string;
-  branch: string;
+  /** The git worktrees in its folder. */
+  trees: Tree[];
   signal: AbortSignal;
 }
 
@@ -37,8 +39,8 @@ export class Collisions {
     private readonly log: EventLog,
     /** Lanes this process has started, including ones that have ended. */
     private readonly lane: (laneId: string) => LaneInfo | undefined,
-    /** `laneId` now contains everything on `branch`; its own diff should be measured from there. */
-    private readonly onMerged: (laneId: string, branch: string) => Promise<void>,
+    /** In this worktree, `laneId` now contains everything on `branch`; its own diff there should be measured from that. */
+    private readonly onMerged: (laneId: string, tree: Tree, branch: string) => Promise<void>,
   ) {}
 
   /** Called before a lane changes `absoluteFile`. May wait until the lane ahead of it lands. */
@@ -65,8 +67,7 @@ export class Collisions {
       this.radar.resume(laneId);
 
       const owner = this.lane(ownerId);
-      const merged = how === 'landed' && owner !== undefined && !lane.signal.aborted && (await mergeInto(lane.worktree, owner.branch));
-      if (merged && owner) await this.onMerged(laneId, owner.branch);
+      const merged = how === 'landed' && owner !== undefined && !lane.signal.aborted && (await this.mergeWork(laneId, lane, owner, file));
       this.log.append(laneId, { type: 'collision.resolved', data: { collisionId, how, merged: how === 'landed' ? merged : undefined } });
 
       if (lane.signal.aborted) return { proceed: false, reason: 'The lane was stopped.' };
@@ -82,6 +83,18 @@ export class Collisions {
       }
       // Otherwise the file is free again: go round, and claim it or wait behind whoever did.
     }
+  }
+
+  /** Bring what `owner` landed into the lane, in every repo both have a branch in. Whether the repo of `file` took it. */
+  private async mergeWork(laneId: string, lane: LaneInfo, owner: LaneInfo, file: string): Promise<boolean> {
+    let merged = false;
+    for (const tree of lane.trees) {
+      const branch = owner.trees.find((other) => other.repo === tree.repo)?.branch;
+      if (tree.branch === '' || !branch || !(await mergeInto(tree.dir, branch))) continue;
+      await this.onMerged(laneId, tree, branch);
+      if (tree.repo === '' || file.startsWith(`${tree.repo}/`)) merged = true;
+    }
+    return merged;
   }
 
   /** A lane's diff names files it changed by any means (shell included). Claim them; warn on overlap. */
