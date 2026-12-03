@@ -1,22 +1,22 @@
-// The last step, by itself: when every scenario of a spec is proved, the build is pushed and a
-// pull request opened for it. Nothing is committed here: the branch holds the build and no spec
-// file. Nothing here touches a branch on `origin` that Factree did not push for the spec, or the
-// person's own branch; merging the pull request is theirs.
+// The last step, by itself: when every scenario of a spec is proved, the build is pushed and a pull request
+// opened in every repo it changed, all or none, linked in merge order. One repo's part is repo-pull-request.ts.
+// Nothing is committed here: the branches hold the build and no spec file. Merging is the person's.
 
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { specSubject } from '../../shared/events.ts';
+import { specSubject, type PlanTask, type RepoWork } from '../../shared/events.ts';
 import { projectLine, type LaneView } from '../../shared/lanes.ts';
-import { pushedBranches } from '../../shared/pushed.ts';
+import { mergeOrder } from '../../shared/merge-order.ts';
 import { projectSpecs, score, type SpecView } from '../../shared/specs.ts';
+import { workOf } from '../../shared/work.ts';
 import type { EventLog } from '../eventlog/store.ts';
 import { git } from '../git/repo.ts';
-import type { Workspace } from '../git/workspace.ts';
+import type { Repo, Workspace } from '../git/workspace.ts';
 import { parseSpec } from '../specs/parse.ts';
 import { branchName } from './branch-name.ts';
-import { freeBranch, isOwn, originHeads, type Heads } from './free-branch.ts';
 import type { Namer } from './namer.ts';
-import { prBody, prTitle } from './pr-body.ts';
+import { withMergeOrder } from './pr-body.ts';
+import { reasonOf, RepoPullRequest } from './repo-pull-request.ts';
 
 /** Runs the GitHub CLI and returns what it printed. Swapped for a stub in tests. */
 export type Gh = (args: string[], cwd: string) => Promise<string>;
@@ -24,7 +24,8 @@ export type Gh = (args: string[], cwd: string) => Promise<string>;
 const run = promisify(execFile);
 export const gh: Gh = async (args, cwd) => (await run('gh', args, { cwd, maxBuffer: 4 * 1024 * 1024 })).stdout.trim();
 
-const PUSH_ATTEMPTS = 3;
+/** A pull request as the merge order lists it. */
+type Listed = { repo: string; number: number; url: string };
 
 export class PullRequests {
   constructor(
@@ -56,37 +57,82 @@ export class PullRequests {
     });
   }
 
-  /** Push the proved build and open its pull request, or update the open one. Says why, in the log, when it cannot. */
+  /**
+   * Push the proved build and open a pull request in every repo it changed, or update the open ones. Nothing is
+   * pushed before every one of those repos is known to be able to take one. Says why, in the log, when it cannot.
+   */
   async open(specId: string): Promise<void> {
     const proved = this.proved(specId);
     if (!proved) return;
-    const { built } = proved;
-    let { spec } = proved;
-    if ((await git(this.workspace.root, 'remote').catch(() => '')).split('\n').indexOf('origin') === -1) return this.skip(specId, 'this repo has no remote called origin');
-    const base = await git(this.workspace.root, 'branch', '--show-current');
-    if (base === '') return this.skip(specId, 'your checkout is not on a branch, so there is no base to open it against');
-    if ((await git(this.workspace.root, 'ls-remote', '--heads', 'origin', base)) === '') return this.skip(specId, `origin has no branch ${base} to open it against; push ${base} first`);
+    const { spec, built } = proved;
+    const { changed, gone } = await this.changedRepos(built);
+    if (changed.length + gone.length === 0) return this.skip(specId, 'the build changed no repo');
 
-    const open = await this.openPullRequest(spec);
-    let wanted = '';
-    if (!open) {
-      const report = await this.namer.ask(spec, built.branch, this.workspace.root);
-      // The agent took a while. Only the build that is still the proved one is offered.
-      const now = this.proved(specId, spec.verifyLaneId);
-      if (!now) return;
-      spec = now.spec;
-      wanted = await branchName(this.workspace.root, { id: spec.id, sources: sourcesOf(spec) }, report, this.cli);
-    }
+    const checks = await Promise.all(changed.map(async (each) => ({ ...each, checked: await each.repo.check(spec) })));
+    const ready = checks.flatMap(({ checked, ...each }) => ('problem' in checked ? [] : [{ ...each, checked }]));
+    const problems = [...gone.map((name) => `${name} is no longer in the workspace`), ...checks.flatMap(({ checked }) => ('problem' in checked ? [checked.problem] : []))];
+    if (problems.length > 0) return this.skip(specId, problems.join('; '));
 
-    const head = await this.push(spec.id, built, async (heads) => open?.branch ?? freeBranch(this.workspace.root, heads, wanted, pushedBranches(this.log.since(0), spec.id)));
-    let pr: { number: number; url: string } | undefined = open;
-    if (!pr) {
-      const printed = await this.cli(['pr', 'create', '--base', base, '--head', head, '--title', prTitle(spec), '--body', prBody(spec)], this.workspace.root);
-      const url = printed.split('\n').reverse().find((line) => /^https?:\/\//.test(line.trim()))?.trim() ?? '';
-      pr = { url, number: Number(/\/pull\/(\d+)/.exec(url)?.[1] ?? 0) };
+    const named = await Promise.all(ready.map(async (each) => ({ ...each, wanted: each.checked.open ? '' : await this.nameFor(spec, built, each.repo.repo) })));
+    // The agents took a while. Only the build that is still the proved one is offered.
+    const now = this.proved(specId, spec.verifyLaneId);
+    if (!now) return;
+
+    const tasks = now.spec.build?.tasks ?? [];
+    const opened: Listed[] = [];
+    for (const { repo: name } of mergeOrder(tasks, named.map((each) => each.work.repo)).order) {
+      const { repo, work, checked, wanted } = named.find((each) => each.work.repo === name)!;
+      try {
+        opened.push({ repo: name, ...(await repo.open(now.spec, built.id, work, checked, wanted)) });
+      } catch (error) {
+        this.skip(specId, reasonOf(error), name || undefined); // the others still open
+      }
     }
-    this.log.append(specSubject(spec.id), { type: 'pr.opened', data: { laneId: built.id, number: pr.number, url: pr.url, branch: head, base, updated: open !== undefined } });
+    if (this.workspace.multi) await this.linkTogether(now.spec, opened, tasks);
   }
+
+  /** The repos the build has commits in, and those that have left the workspace since. The only repo always counts. */
+  private async changedRepos(built: LaneView): Promise<{ changed: { repo: RepoPullRequest; work: RepoWork }[]; gone: string[] }> {
+    const repos = await this.workspace.repos();
+    const changed: { repo: RepoPullRequest; work: RepoWork }[] = [];
+    const gone: string[] = [];
+    for (const work of workOf(built)) {
+      const repo = repos.find((candidate) => candidate.name === work.repo);
+      if (!repo) gone.push(work.repo);
+      else if (!this.workspace.multi || Number(await git(repo.root, 'rev-list', '--count', `${work.base}..refs/heads/${work.branch}`)) > 0) changed.push({ repo: this.inRepo(repo), work });
+    }
+    return { changed, gone };
+  }
+
+  /** The branch name wanted in this repo, by its own rules and history. */
+  private async nameFor(spec: SpecView, built: LaneView, repo: Repo): Promise<string> {
+    const report = await this.namer.ask(spec, this.workspace.multi ? undefined : built.branch, repo);
+    return branchName(repo.root, { id: spec.id, sources: sourcesOf(spec) }, report, this.cli);
+  }
+
+  /** Write the merge order into the description of each pull request: those just opened, and the spec's other open ones. */
+  private async linkTogether(spec: SpecView, opened: Listed[], tasks: PlanTask[]): Promise<void> {
+    const repos = new Map((await this.workspace.repos()).map((repo) => [repo.name, this.inRepo(repo)]));
+    const others = await Promise.all(
+      spec.prs
+        .filter((pr) => !opened.some((each) => each.repo === pr.repo))
+        .map(async ({ repo }): Promise<Listed[]> => {
+          const open = await repos.get(repo)?.findOpen(spec).catch(() => undefined);
+          return open ? [{ repo, number: open.number, url: open.url }] : [];
+        }),
+    );
+    const all = [...opened, ...others.flat()];
+    if (all.length < 2) return;
+    for (const { repo, number } of all) {
+      // The pull request is open whether or not its description can be changed; the next proved build tries again.
+      await repos
+        .get(repo)
+        ?.describe(number, (body) => withMergeOrder(body, all, tasks))
+        .catch((error: unknown) => console.error(`factree: could not write the merge order into ${repo} #${number}:`, reasonOf(error)));
+    }
+  }
+
+  private readonly inRepo = (repo: Repo): RepoPullRequest => new RepoPullRequest(this.log, this.cli, repo);
 
   /**
    * The spec and its build, when every scenario is proved and the build can still be offered. With `verifyLaneId`,
@@ -105,57 +151,11 @@ export class PullRequests {
     return built && !built.closed ? { spec, built } : undefined;
   }
 
-  /** The spec's open pull request and its branch, looked for on every branch Factree pushed for the spec. */
-  private async openPullRequest(spec: SpecView): Promise<{ number: number; url: string; branch: string } | undefined> {
-    const pushed = pushedBranches(this.log.since(0), spec.id);
-    for (const branch of new Set(pushed.map((entry) => entry.branch))) {
-      const listed = await this.cli(['pr', 'list', '--head', branch, '--state', 'open', '--json', 'number,url,isCrossRepository'], this.workspace.root);
-      const open = (JSON.parse(listed || '[]') as { number: number; url: string; isCrossRepository?: boolean }[]).find((pr) => !pr.isCrossRepository);
-      if (!open) continue;
-      // The one this spec last had stays its own whatever was pushed to it since. Any other may be a person's, from
-      // a name they reused: then what is on the branch decides, where the log says what Factree pushed there.
-      const known = open.number === spec.pr?.number || pushed.some((entry) => entry.branch === branch && entry.commit === undefined);
-      if (known || (await isOwn(this.workspace.root, await originHeads(this.workspace.root), branch, pushed))) return { number: open.number, url: open.url, branch };
-    }
-    return undefined;
-  }
-
-  /**
-   * Push the build to the branch `choose` picks, and return that branch. The push replaces only what `choose` saw
-   * on `origin`: when a branch appears or moves in between it is refused, and the choice is made again.
-   */
-  private async push(specId: string, built: LaneView, choose: (heads: Heads) => Promise<string>): Promise<string> {
-    const commit = await git(this.workspace.root, 'rev-parse', '--verify', `refs/heads/${built.branch}^{commit}`);
-    let refused: { lease: string; error: unknown } | undefined;
-    for (let attempt = 1; attempt <= PUSH_ATTEMPTS; attempt++) {
-      const heads = await originHeads(this.workspace.root);
-      const branch = await choose(heads);
-      const lease = `refs/heads/${branch}:${heads.get(branch) ?? ''}`;
-      if (lease === refused?.lease) break; // nothing moved on origin, so it was refused for another reason
-      // Before the push: one that succeeds just before a crash must still be known as Factree's.
-      this.log.append(specSubject(specId), { type: 'branch.pushing', data: { laneId: built.id, branch, commit } });
-      try {
-        await git(this.workspace.root, 'push', `--force-with-lease=${lease}`, 'origin', `${commit}:refs/heads/${branch}`);
-        return branch;
-      } catch (error) {
-        refused = { lease, error };
-      }
-    }
-    throw refused?.error;
-  }
-
-  private skip(specId: string, reason: string): void {
-    this.log.append(specSubject(specId), { type: 'pr.skipped', data: { reason } });
+  private skip(specId: string, reason: string, repo?: string): void {
+    this.log.append(specSubject(specId), { type: 'pr.skipped', data: { reason, repo } });
   }
 }
 
 function sourcesOf(spec: SpecView): string[] {
   return [parseSpec(spec.text).frontMatter.sources ?? []].flat();
-}
-
-function reasonOf(error: unknown): string {
-  const failure = error as { code?: string; stderr?: string; message?: string };
-  if (failure.code === 'ENOENT') return 'the GitHub CLI (gh) is not installed';
-  const text = (failure.stderr || failure.message || 'it failed').trim().split('\n').slice(-2).join(' ');
-  return text.length > 300 ? `${text.slice(0, 300)}…` : text;
 }

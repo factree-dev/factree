@@ -144,6 +144,10 @@ test('when every scenario is proved the build is pushed and a pull request opens
   assert.match(body, /1 of 1 scenarios/);
   assert.match(body, /\| R1\.S1 Two links \| fake · 0\.1s \|/);
   assert.match(body, /Export a team's links\./);
+  // multi-repo-workspace R13.S1: in one repo nothing is linked together, and no event names a repo.
+  assert.doesNotMatch(body, /Merge in this order/);
+  assert.ok(!w.calls.some((args) => args[1] === 'edit'));
+  assert.ok(w.app.log.since(0).every((event) => !(event.type === 'branch.pushing' || event.type === 'pr.opened') || !('repo' in event.data)));
 
   // The pages say so.
   assert.equal(w.spec().pr?.number, 7);
