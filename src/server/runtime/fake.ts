@@ -10,13 +10,20 @@
 // like "Name branches `feature/<description>`" states, or what FACTREE_FAKE_NAMING says (the report as JSON, or `fail`).
 
 import { existsSync } from 'node:fs';
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { SPECS_DIR, specFile, specFolder } from '../../shared/home.ts';
 import type { Runtime, SessionRequest, SessionResult } from './runtime.ts';
 
 export const FAKE_FILE = 'factree-fake.txt';
 export const CLASH_FILE = 'factree-clash.txt';
+
+/** The repos of a session's folder, as folders below it. A folder that is a repo itself, or holds none, counts as the only one, ''. */
+async function reposIn(cwd: string): Promise<string[]> {
+  if (existsSync(path.join(cwd, '.git'))) return [''];
+  const names = (await readdir(cwd).catch(() => [])).filter((name) => existsSync(path.join(cwd, name, '.git'))).sort();
+  return names.length > 0 ? names : [''];
+}
 
 export class FakeRuntime implements Runtime {
   readonly name = 'fake';
@@ -85,11 +92,13 @@ export class FakeRuntime implements Runtime {
         if (requirement) requirements.push({ name: `${requirement[1]} ${requirement[2]}`, scenarios: [] });
         else if (scenario && requirements.length > 0) requirements.at(-1)!.scenarios.push(`${requirements.at(-1)!.name.split(' ', 1)[0]}.${scenario[1]}`);
       }
+      // With several repos, the tasks take them in turn.
+      const repos = await reposIn(cwd);
       const tasks =
         (await script('tasks.md')) ??
         requirements
           .map(({ name, scenarios }, index) =>
-            [`## T${index + 1} · ${name.replace(/^R\d+ /, '')}`, `covers: ${scenarios.join(', ')}`, `touches: fake/${name.split(' ', 1)[0]}.txt`, `depends_on: ${index >= 2 && index === requirements.length - 1 ? 'T1' : ''}`, ''].join('\n'),
+            [`## T${index + 1} · ${name.replace(/^R\d+ /, '')}`, `covers: ${scenarios.join(', ')}`, `touches: ${path.posix.join(repos[index % repos.length]!, 'fake', `${name.split(' ', 1)[0]}.txt`)}`, `depends_on: ${index >= 2 && index === requirements.length - 1 ? 'T1' : ''}`, ''].join('\n'),
           )
           .join('\n');
       const design =
@@ -149,7 +158,8 @@ export class FakeRuntime implements Runtime {
     // "[red]", which fail until a "Fix R…" lane has been through this worktree's file.
     const report = request.tools?.find((lent) => lent.name === 'report_scenario');
     if (report) {
-      const fixed = (await readFile(path.join(cwd, FAKE_FILE), 'utf8').catch(() => '')).includes('Fix R');
+      const written = await Promise.all((await reposIn(cwd)).map((repo) => readFile(path.join(cwd, repo, FAKE_FILE), 'utf8').catch(() => '')));
+      const fixed = written.some((text) => text.includes('Fix R'));
       for (const [, scenario, name] of request.prompt.matchAll(/^- ([\w.]+) · (.+)$/gm)) {
         if (signal.aborted) return { ok: false };
         await report.handle({ scenario, status: 'checking' });
@@ -196,7 +206,7 @@ export class FakeRuntime implements Runtime {
     emit({ type: 'agent.said', data: { text: `On it: ${request.prompt.split('\n', 1)[0]}` } });
 
     // Like a real agent: when told the file moved under it, look again and retry.
-    const file = path.join(cwd, FAKE_FILE);
+    const file = path.join(cwd, (await reposIn(cwd))[0]!, FAKE_FILE);
     for (let attempt = 0; ; attempt++) {
       const verdict = await request.beforeEdit(file);
       if (signal.aborted) return { ok: false };

@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { confinement, everyOtherName } from '../src/server/lanes/confinement.ts';
-import { tempRepo } from './helpers.ts';
+import { addWorktree } from '../src/server/git/repo.ts';
+import { confinement, everyOtherName, folderConfinement } from '../src/server/lanes/confinement.ts';
+import type { Tree } from '../src/shared/work.ts';
+import { tempRepo, tempWorkspace } from './helpers.ts';
 
 const isPattern = (entry: string) => /[*?[\]]/.test(entry);
 
@@ -87,4 +89,21 @@ test('the patterns match every other name and never the folder gone into', () =>
     }
     assert.ok(covered(patterns, `/repo/${name}2`));
   }
+});
+
+test("a task's shell may write in its repo and not in what lies beside it [multi-repo-workspace#R6.S2]", async () => {
+  const { root, cleanup } = tempWorkspace(['backend', 'front_end']);
+  const folder = path.join(root, '.factree/worktrees/lane-1');
+  const trees: Tree[] = ['backend', 'front_end'].map((repo) => ({ repo, dir: path.join(folder, repo), branch: repo === 'front_end' ? 'factree/lane-1' : '', baseRef: 'HEAD', base: 'HEAD' }));
+  for (const tree of trees) await addWorktree(path.join(root, tree.repo), tree.dir, tree.branch, tree.baseRef);
+  writeFileSync(path.join(folder, 'notes.md'), '');
+
+  const task = await folderConfinement(folder, trees, 'front_end');
+  assert.deepEqual(task.writable, [path.join(root, 'front_end/.git')]);
+  for (const file of ['backend/app/links.rb', 'notes.md']) assert.ok(covered(task.protected, path.join(folder, file)), file);
+  for (const file of ['front_end', 'front_end/src/Links.tsx']) assert.equal(covered(task.protected, path.join(folder, file)), false, file);
+
+  const verifier = await folderConfinement(folder, trees.map((tree) => ({ ...tree, branch: '' })), undefined);
+  assert.deepEqual(verifier, { writable: [], protected: [] });
+  cleanup();
 });
