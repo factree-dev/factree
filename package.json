@@ -3,6 +3,21 @@
   "version": "0.22.0",
   "description": "The software factory you actually enjoy using.",
   "license": "BUSL-1.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/factree-dev/factree.git"
+  },
+  "homepage": "https://github.com/factree-dev/factree#readme",
+  "bugs": {
+    "url": "https://github.com/factree-dev/factree/issues"
+  },
+  "keywords": [
+    "claude-code",
+    "ai-agents",
+    "coding-agents",
+    "spec-driven-development",
+    "developer-tools"
+  ],
   "type": "module",
   "bin": {
     "factree": "dist/server/cli.js"
