@@ -43,11 +43,8 @@ Factree specs it, plans it, builds it with parallel Claude Code agents and prove
 You need Node.js 22.13+, git and a [Claude Code](https://claude.com/claude-code) login, plus the [GitHub CLI](https://cli.github.com) for pull requests.
 
 ```sh
-git clone https://github.com/factree-dev/factree
-cd factree && npm install && npm run build
-
 cd /path/to/your/repo
-node /path/to/factree/dist/server/cli.js     # `npx factree`, once it is on npm
+npx factree
 ```
 
 To work across repos that sit side by side, start it in the folder above them: see [Several repos](docs/guide.md#several-repos).
@@ -157,6 +154,16 @@ No. Agents build in worktrees, specs stay in `.factree/`, and Factree never merg
 
 Issues are welcome. Before a pull request, open an issue: outside code needs a contributor agreement first. Read [CLAUDE.md](CLAUDE.md) first: it holds the architecture rules reviewers check.
 
+To run Factree from a clone:
+
+```sh
+git clone https://github.com/factree-dev/factree
+cd factree && npm install && npm run build
+
+cd /path/to/your/repo
+node /path/to/factree/dist/server/cli.js
+```
+
 ```sh
 npm run dev          # server (restarts on change) + Vite on http://localhost:5173
 npm test             # node:test, no model calls
@@ -223,7 +230,9 @@ src/web/        React UI (CSS Modules, tokens in theme.css): App.tsx is the shel
                 panelSize.ts the sizes the person gave them (kept in the browser),
                 components/PanelEdge.tsx the edge that resizes either of them,
                 public/logo.svg the logo, the same file as docs/logo.svg (a test keeps them equal)
-scripts/        dev.mjs (`npm run dev`), version-bump.sh (CI: a plugin change bumps its version and the README badge)
+scripts/        dev.mjs (`npm run dev`), version-bump.sh (CI: a plugin change bumps its version and the README badge),
+                release-version.sh (release: the tag names package.json's version),
+                pack-check.sh (CI: the packed package installs and its CLI runs)
 docs/           handoff.md (the plan), design/ (the UX target), guide.md (the full reference), logo.svg,
                 and the README's recording and screenshots
 tests/
