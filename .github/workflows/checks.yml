@@ -28,6 +28,8 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Packed package runs
+        run: bash scripts/pack-check.sh
       - name: A change to the plugin bumps its version
         if: github.event_name == 'pull_request'
         run: bash scripts/version-bump.sh origin/${{ github.base_ref }}
