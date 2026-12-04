@@ -22,10 +22,6 @@ Factree specs it, plans it, builds it with parallel Claude Code agents and prove
 
 </div>
 
-> [!CAUTION]
-> **Anyone with the old plugin (0.19 or earlier):** update or uninstall it. Factree is now an app. `/factree:build`,
-> `/factree:review`, `/factree:ui` and `/factree:init` are gone, and the old skills write a format the app doesn't use.
-
 ## Why Factree
 
 | | |
@@ -123,6 +119,12 @@ No. The app loads them into every agent it starts. Install the plugin only to us
 ```
 
 More in [the guide](docs/guide.md#the-plugin).
+</details>
+
+<details>
+<summary><b>I used the old plugin (0.19 or earlier)</b></summary>
+
+Update or uninstall it. Factree is now an app. `/factree:build`, `/factree:review`, `/factree:ui` and `/factree:init` are gone, and the old skills write a format the app doesn't use.
 </details>
 
 <details>

@@ -1,5 +1,5 @@
-# Publishes the package to npm when a GitHub release is published, after the checks pass and the tag names
-# package.json's version. Needs the repository secret NPM_TOKEN.
+# Publishes the package to npm when a GitHub release is published, after the checks pass and the
+# release's tag names package.json's version. Only a published release can publish.
 name: release
 
 on:
