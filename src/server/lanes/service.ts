@@ -1,11 +1,9 @@
 // A lane = one task, one worktree, one background session. This owns the lifecycle
 // and writes it to the log; it knows nothing about HTTP or about which agent runs.
 
-import { execFile } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
-import { promisify } from 'node:util';
 import type { DiffStat, LaneOutcome, LaneRepo, LaneRole, RepoWork, RuntimeEvent } from '../../shared/events.ts';
 import { isLive, projectLine } from '../../shared/lanes.ts';
 import { cwdOf, treesOf } from '../../shared/work.ts';
@@ -14,10 +12,11 @@ import { git } from '../git/repo.ts';
 import { singleRepo, type Workspace } from '../git/workspace.ts';
 import type { Runtime, SessionResult, SessionTool } from '../runtime/runtime.ts';
 import { Collisions, type LaneInfo } from './collisions.ts';
-import { confinement, folderConfinement, outsideItsRepos } from './confinement.ts';
+import { confinement, folderConfinement, outsideItsRepos, sandboxAvailable } from './confinement.ts';
 import { LaneError } from './errors.ts';
 import { commitFolder, findStarts, folderOf, folderPath, layOut, measureFolder, type Folder } from './folders.ts';
 import { Inbox } from './inbox.ts';
+import { instructionsFor, writable } from './instructions.ts';
 import { Slots } from './slots.ts';
 
 export { LaneError } from './errors.ts';
@@ -82,7 +81,7 @@ export interface ResumePlan {
   carryOn?: string;
 }
 
-interface Work {
+export interface Work {
   inPlace?: string;
   /** The earlier session to continue, when this run picks a finished lane back up. */
   resume?: string;
@@ -528,21 +527,6 @@ class DiffReporter {
   }
 }
 
-/** Whether this machine can confine shell commands: built in on macOS, bubblewrap on Linux, nothing elsewhere. */
-let sandbox: Promise<boolean> | undefined;
-function sandboxAvailable(): Promise<boolean> {
-  sandbox ??=
-    process.platform === 'darwin'
-      ? Promise.resolve(true)
-      : process.platform === 'linux'
-        ? promisify(execFile)('which', ['bwrap']).then(
-            () => true,
-            () => false,
-          )
-        : Promise.resolve(false);
-  return sandbox;
-}
-
 const exists = (target: string): Promise<boolean> =>
   stat(target).then(
     () => true,
@@ -552,52 +536,4 @@ const exists = (target: string): Promise<boolean> =>
 function titleOf(prompt: string): string {
   const first = (prompt.split('\n', 1)[0] ?? '').trim();
   return first.length > TITLE_MAX ? `${first.slice(0, TITLE_MAX - 1).trimEnd()}…` : first;
-}
-
-const writable = (work: Work): string => (work.only ? work.only.join(' and ') : `under ${work.inPlace}/`);
-
-const instructionsFor = (work: Work): string =>
-  work.inPlace
-    ? [
-        'You are running inside Factree, a software factory. A human is watching your progress live but is not at this terminal.',
-        `You are in the user's own checkout. Write only ${writable(work)}; never edit, create or delete anything else, and never commit, push or switch branches.`,
-      ].join('\n')
-    : worktreeInstructions(work);
-
-const worktreeInstructions = (work: Work): string =>
-  [
-    'You are running as a background lane in Factree, a software factory. A human is watching your progress live but is not at this terminal.',
-    ...(work.repos ? acrossReposInstructions(work, work.repos) : [`You are in your own git worktree on branch ${work.branch}. Stay inside it. Other lanes are working on other tasks in their own worktrees at the same time.`]),
-    work.role === 'build' && work.repos && !work.repo
-      ? 'Do not commit, push or switch branches: when you finish, Factree commits your work in every repo you changed.'
-      : work.role === 'build'
-        ? 'When the work is done and checked, commit it on this branch with a clear message. Do not push, and do not switch branches.'
-        : work.role === 'name'
-          ? 'You are finding how a branch is named, not building: do not edit or commit anything, do not push, and do not switch, create or rename branches.'
-          : 'You are verifying, not building: do not edit, fix or commit anything, and do not switch branches.',
-    ...(work.unattendedMs !== undefined ? ['Nobody is asked for permission here: anything that needs it is refused. Your time is short, so do only what you were asked and finish.'] : []),
-    `If you start anything that listens on a port (a dev server, a test database), use ports ${work.ports[0]}-${work.ports[1]} only; PORT is set to ${work.ports[0]}. Stop whatever you started before you finish.`,
-    'Shell commands run in a sandbox, and asking to leave it interrupts the human. Do not ask in order to list or stop processes: start servers as background tasks and stop them as tasks. A browser cannot start inside the sandbox. If you need one, start headless Chrome once, as a background task with a debugging port from your range, and drive that same one from ordinary sandboxed commands for the rest of the session.',
-    'Keep a todo list for multi-step work so your progress is visible.',
-  ].join('\n');
-
-/** Where a lane of a multi-repo workspace is, and which of the repos around it are its to change. */
-function acrossReposInstructions(work: Work, repos: LaneRepo[]): string[] {
-  if (repos.length === 0) return ['You are in an empty folder of your own. Stay inside it.'];
-  const names = repos.map((repo) => repo.name);
-  const others = names.filter((name) => name !== work.repo).map((name) => `../${name}`);
-  const where = work.repo
-    ? [
-        `You are in your own git worktree of the repo ${work.repo}, on branch ${work.branch}. Change files in this repo only.`,
-        ...(others.length > 0 ? [`The other repos of the workspace are beside it, as this build has them so far: ${others.join(', ')}. Read them there; they cannot be changed, also not by a shell command.`] : []),
-      ]
-    : [
-        `You are in a folder of your own that holds a git worktree of every repo of the workspace: ${names.join(', ')}. The folder itself is in no repo, so run git inside one of them.`,
-        ...(work.role === 'build' ? [`Each is on branch ${work.branch}. Change files inside these repos only.`] : []),
-      ];
-  return [
-    ...where,
-    'The files beside the repos are copies of those in the root folder of the workspace.',
-    `Stay inside ${work.worktree}. Other lanes are working on other tasks in folders of their own at the same time.`,
-  ];
 }

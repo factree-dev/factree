@@ -12,11 +12,9 @@ import { workOf } from '../../shared/work.ts';
 import type { EventLog } from '../eventlog/store.ts';
 import { LaneError } from '../lanes/errors.ts';
 import type { LaneService } from '../lanes/service.ts';
-import type { SessionTool } from '../runtime/runtime.ts';
 import { specKey } from '../specs/parse.ts';
-import { REPORT_TOOL, verifierPrompt } from './prompt.ts';
-
-const TEXT_MAX = 4000;
+import { verifierPrompt } from './prompt.ts';
+import { reportTool } from './report-tool.ts';
 
 export class Verifier {
   constructor(
@@ -58,32 +56,13 @@ export class Verifier {
 
     let verifyLaneId = '';
     const ids = spec.scenarios.map((scenario) => scenario.id);
-    const report: SessionTool = {
-      name: REPORT_TOOL,
-      description: 'Report on one scenario: "checking" when you start on it, then "pass" or "fail" with your evidence.',
-      fields: {
-        scenario: { description: 'The scenario id.', oneOf: ids },
-        status: { description: 'Where this scenario stands.', oneOf: ['checking', 'pass', 'fail'] },
-        method: { description: 'How you proved it, in a few words. Required with pass or fail.', optional: true },
-        detail: { description: 'Short numbered lines: what you did and what you saw. Required with pass or fail.', optional: true },
-        expected: { description: 'On a fail: what the spec says should happen.', optional: true },
-        got: { description: 'On a fail: what actually happened.', optional: true },
-      },
-      handle: async ({ scenario, status, method, detail, expected, got }) => {
-        if (!scenario || !ids.includes(scenario)) return `Unknown scenario. Use one of: ${ids.join(', ')}.`;
-        if (status === 'checking') {
-          this.log.append(verifyLaneId, { type: 'scenario.checking', data: { scenarioId: scenario } });
-          return `Noted: checking ${scenario}.`;
-        }
-        if (status !== 'pass' && status !== 'fail') return 'status must be checking, pass or fail.';
-        if (!method || !detail) return 'A ruling needs `method` and `detail`. Report again with both.';
-        this.log.append(verifyLaneId, {
-          type: 'scenario.verdict',
-          data: { scenarioId: scenario, verdict: status, method: clip(method, 80), detail: clip(detail, TEXT_MAX), expected: expected && clip(expected, 400), got: got && clip(got, 400) },
-        });
-        return `Recorded: ${scenario} ${status}.`;
-      },
-    };
+    const report = reportTool(ids, (ruling) => {
+      if (ruling.status === 'checking') this.log.append(verifyLaneId, { type: 'scenario.checking', data: { scenarioId: ruling.scenarioId } });
+      else {
+        const { status, ...data } = ruling;
+        this.log.append(verifyLaneId, { type: 'scenario.verdict', data: { ...data, verdict: status } });
+      }
+    });
 
     verifyLaneId = await this.lanes.start(verifierPrompt({ title: spec.title, behaviour: spec.behaviour, scenarios: spec.scenarios }), {
       role: 'verify',
@@ -105,5 +84,3 @@ export class Verifier {
     return verifyLaneId;
   }
 }
-
-const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
