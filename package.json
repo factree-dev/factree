@@ -35,6 +35,7 @@
     "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "test": "node --import tsx --test 'tests/**/*.test.ts'",
     "start": "node dist/server/cli.js",
+    "verifier-trial": "node --import tsx src/server/verify/trial/main.ts",
     "prepack": "npm run build"
   },
   "dependencies": {

@@ -182,6 +182,20 @@ files its task touches; a task whose name contains `[fail]` fails until retried,
 `FACTREE_FAKE_STEP_MS` sets the pause between steps. A scripted agent reports the model it was given, or `fake-model`
 when it was given none.
 
+A verifier trial measures the verifier: it runs the real one on builds with a bug planted on purpose, and on
+unchanged ones as a control, and reports how many bugs it caught and how many clean builds it wrongly failed.
+
+```sh
+npm run verifier-trial -- <folder>          # one verifier per case, one after another; calls the model
+npm run verifier-trial -- <folder> --keep   # keep each trial repo, and write what its verifier was told
+```
+
+Each subfolder of `<folder>` (except `results`) is a case: `case.json` (`{ "commit": "<sha>", "breaks": ["R1.S2"] }`),
+the `spec.md` the build was proved against and, for a mutant, a `mutation.patch`; empty `breaks` and no patch make
+a control. A verifier sees only a throwaway repo of that commit with the patch applied. A case that cannot be run is
+skipped with its reason. The trial writes `results.json` and `results.md` into the folder and appends nothing to the
+event log. Keep the folder out of git (under `.factree/`, say). With `FACTREE_RUNTIME=fake` it spends nothing.
+
 <details>
 <summary><b>Layout</b>: where things live</summary>
 
@@ -211,7 +225,9 @@ src/server/
                 task-brief.ts (what one task's agent is told), builds.ts (plan or build, retry, resume, send back),
                 deleter.ts (delete a spec: forget it, stop its agents, remove its folder, worktrees and branches)
   verify/       verifier.ts (fresh-context verify lanes), prompt.ts (what the verifier is told),
-                report-tool.ts (the tool it reports each scenario through)
+                report-tool.ts (the tool it reports each scenario through),
+                trial/ the verifier trial: main.ts (`npm run verifier-trial`), run.ts (one verifier per case),
+                cases.ts (reads the cases), repo.ts (a case's throwaway repo), results.ts (scoring and wording)
   ship/         pull-requests.ts (which repos a proved build changed, checked first, then opened in merge order),
                 repo-pull-request.ts (one repo's checks, push and pull request), pr-body.ts (what it says),
                 namer.ts (the agent that reads the written rules and picks the type), branch-name.ts (decides the name),
