@@ -123,6 +123,8 @@ function scripted(play: Script): Runtime {
   return {
     name: 'scripted',
     async run(request): Promise<SessionResult> {
+      // The spec's parent looks at each question asked; here it leaves every one to the person.
+      if (request.tools?.some((tool) => tool.name === 'relay_message')) return { ok: true };
       if (!(play.noSession && request.tools?.some((tool) => tool.name === 'check_plan'))) request.emit({ type: 'session.started', data: { sessionId: 's', model: 'none' } });
       const lent = (name: string) => request.tools?.find((tool) => tool.name === name);
       const wait = async (key: string) => {

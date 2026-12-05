@@ -4,6 +4,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
+import { agentName } from '../../shared/conversation.ts';
 import type { DiffStat, LaneOutcome, LaneRepo, LaneRole, RepoWork, RuntimeEvent } from '../../shared/events.ts';
 import { isLive, projectLine } from '../../shared/lanes.ts';
 import { cwdOf, treesOf } from '../../shared/work.ts';
@@ -29,6 +30,8 @@ const PORT_BASE = 5000;
 const PORT_SPAN = 10;
 /** How long a stopped session is given to wind down before whoever waits for it carries on. */
 const STOP_WAIT_MS = 10_000;
+/** How long a running session is given to take a message relayed to it. */
+export const RELAY_WAIT_MS = 10_000;
 
 /** Why a run of these roles is never picked back up. */
 const NOT_RESUMED: Record<Exclude<LaneRole, 'build' | 'plan'>, string> = {
@@ -67,6 +70,8 @@ export interface LanePlan {
   unattendedMs?: number;
   /** The model to run on, also when resumed. Without it, the person's Claude Code default. */
   model?: string;
+  /** The person's own words that started the lane, when it was started by saying something. */
+  said?: string;
 }
 
 /**
@@ -95,6 +100,7 @@ export interface Work {
   offLimits?: string[];
   unattendedMs?: number;
   model?: string;
+  said?: string;
   n: number;
   title: string;
   prompt: string;
@@ -196,6 +202,7 @@ export class LaneService {
       offLimits: plan.offLimits,
       unattendedMs: plan.unattendedMs,
       model: plan.model,
+      said: plan.said,
       n,
       title: plan.title ?? titleOf(text),
       prompt: text,
@@ -310,6 +317,28 @@ export class LaneService {
     if (message === '') throw new LaneError('Say something.');
     this.options.log.append(laneId, { type: 'user.said', data: { text: message } });
     lane.inbox.push(message);
+  }
+
+  /**
+   * Pass a message of the person's on to an agent, for the spec's parent. Delivered means its runtime took it;
+   * otherwise `reason` says why not, and the message is withdrawn.
+   */
+  async relay(laneId: string, text: string): Promise<{ delivered: boolean; reason?: string }> {
+    const message = text.trim();
+    if (message === '') throw new LaneError('Say something.');
+    const known = projectLine(this.options.log.since(0)).lanes.find((candidate) => candidate.id === laneId);
+    if (!known) throw new LaneError('No such session.');
+    const finished = { delivered: false, reason: `${agentName(known)} has finished` };
+    const lane = this.running.get(laneId);
+    if (!lane || lane.controller.signal.aborted) return finished;
+
+    this.options.log.append(laneId, { type: 'user.said', data: { text: message, via: 'parent' } });
+    const patience = new AbortController();
+    const timer = setTimeout(() => patience.abort(), RELAY_WAIT_MS);
+    const delivered = await lane.inbox.offer(message, patience.signal);
+    clearTimeout(timer);
+    if (delivered) return { delivered };
+    return patience.signal.aborted ? { delivered, reason: `${agentName(known)} did not take it within ${RELAY_WAIT_MS / 1000} seconds` } : finished;
   }
 
   /** Cut the session's current turn short. It stays open and waits for the human's next message. */

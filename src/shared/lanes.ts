@@ -258,8 +258,10 @@ function reduceLane(lane: LaneView, event: FactoryEvent, all: LaneView[]): LaneV
     }
     case 'agent.thought':
       return say(lane, line(event, 'thought', event.data.text), false);
-    case 'user.said':
-      return say({ ...lane, interrupted: false, state: isLive(lane) ? liveState({ ...lane, interrupted: false }) : lane.state }, line(event, 'you', event.data.text), false);
+    case 'user.said': {
+      const text = event.data.via === 'parent' ? `relayed by the parent · ${event.data.text}` : event.data.text;
+      return say({ ...lane, interrupted: false, state: isLive(lane) ? liveState({ ...lane, interrupted: false }) : lane.state }, line(event, 'you', text), false);
+    }
     case 'session.interrupted':
       return say({ ...lane, interrupted: true, state: isLive(lane) ? 'needs-you' : lane.state }, line(event, 'ask', 'interrupted · waiting for what to do next'));
     case 'agent.progress':

@@ -85,6 +85,7 @@ export class SpecWriter {
       role: 'spec',
       title: existing ? `Change ${existing.id}: ${wanted}` : wanted,
       specId: existing?.id,
+      said: wanted,
       inPlace: SPECS_DIR,
       tools,
     });

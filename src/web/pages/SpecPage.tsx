@@ -1,19 +1,17 @@
 import type { LaneView } from '../../shared/lanes.ts';
 import type { SpecView } from '../../shared/specs.ts';
-import { writeSpec } from '../api.ts';
 import { FlowDiagram } from '../components/FlowDiagram.tsx';
 import { ScenarioCard } from '../components/ScenarioCard.tsx';
 import { SessionDock, type DockShared } from '../components/SessionDock.tsx';
-import { NO_SESSION, specWriterOf } from '../dock.ts';
 import { go, useKeys } from '../hooks.ts';
 import styles from './SpecPage.module.css';
 
 export type View = 'story' | 'scope' | 'questions' | 'flow' | 'raw';
 
-/** The tabs of the Spec step, in order, each with its key. The session is not one of them: it is in the dock. */
+/** The tabs of the Spec step, in order, each with its key. The conversation is not one of them: it is in the dock. C is the dock's. */
 export const VIEWS: { view: View; label: string; key: string }[] = [
   { view: 'story', label: 'Story', key: 'S' },
-  { view: 'scope', label: 'Scope', key: 'C' },
+  { view: 'scope', label: 'Scope', key: 'O' },
   { view: 'questions', label: 'Open questions', key: 'Q' },
   { view: 'flow', label: 'Flow', key: 'F' },
   { view: 'raw', label: 'Raw', key: 'R' },
@@ -87,7 +85,7 @@ export function SpecStep({ spec, lanes, view, dock }: { spec: SpecView; lanes: L
                 <p className={styles.prose}>
                   {spec.questions.length === 0
                     ? 'Every question raised while writing this spec has been answered and recorded as a decision or a requirement.'
-                    : 'A question that blocks a requirement holds the spec back: nothing is planned or built until it is answered. Answer one by changing the spec: press / and say the answer in the message box. A question that blocks nothing is a recorded call and holds nothing back.'}
+                    : 'A question that blocks a requirement holds the spec back: nothing is planned or built until it is answered. Answer one by changing the spec: press / and type the answer, then Change spec (Esc, then C). A question that blocks nothing is a recorded call and holds nothing back.'}
                 </p>
                 <div className={styles.cards}>
                   {spec.questions.map((question) => (
@@ -143,7 +141,7 @@ export function SpecStep({ spec, lanes, view, dock }: { spec: SpecView; lanes: L
           </div>
         </main>
       </div>
-      <SessionDock {...dock} lane={specWriterOf(spec, lanes)} none={NO_SESSION.spec} change={(request) => writeSpec(request, spec.id)} />
+      <SessionDock {...dock} />
     </>
   );
 }

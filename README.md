@@ -94,7 +94,7 @@ The sidebar shows where every spec stands. Amber needs you. Each question comes 
 
 ### Watch any session, step in any time
 
-`L` opens the session dock: everything the agent did, your answers, and a box to message it. `I` interrupts, `X` stops, `T` takes it over in your terminal.
+`L` opens the dock: the spec's one conversation, the same on every step. Open any agent from its line to see everything it did and message it. `I` interrupts, `X` stops, `T` takes it over in your terminal.
 
 <img src="docs/session.png" alt="The planner's session in the dock: its actions, the question it asked and the answer, with Interrupt, Stop and Take over" width="900">
 
@@ -180,7 +180,9 @@ files its task touches; a task whose name contains `[fail]` fails until retried,
 `[clash]` do not combine. The scripted branch namer reads lines like "Name branches `feature/<description>`"; set
 `FACTREE_FAKE_NAMING` to its report as JSON (`{"type":"fix","claude_rule":"work/{id}"}`), or to `fail`, to script it.
 `FACTREE_FAKE_STEP_MS` sets the pause between steps. A scripted agent reports the model it was given, or `fake-model`
-when it was given none.
+when it was given none. As a spec's parent it relays `tell <agent> to …`, stops on `stop <agent>` or `stop all`,
+says it does not merge, answers `where are we?` from the agents' states, and answers a question from an earlier
+message `no <word>…` whose word the question holds.
 
 A verifier trial measures the verifier: it runs the real one on builds with a bug planted on purpose, and on
 unchanged ones as a control, and reports how many bugs it caught and how many clean builds it wrongly failed.
@@ -202,6 +204,7 @@ event log. Keep the folder out of git (under `.factree/`, say). With `FACTREE_RU
 ```
 src/shared/     event vocabulary and the projections: lanes, race numbers, specs with their plan, build and
                 scoreboard; build.ts says where a plan and a build stand and which tasks may start;
+                conversation.ts is a spec's one conversation and what its parent spends;
                 pushed.ts says which branches of origin Factree pushed for a spec; work.ts where a lane's work is,
                 repo by repo; merge-order.ts in which order a build's pull requests are merged
                 (pure; used by server and UI); home.ts owns the paths of `.factree/` and its specs folder
@@ -213,7 +216,10 @@ src/server/
                 session-env.ts (which credential a lane bills), off-limits.ts (paths a session may not read),
                 session-temp.ts (the agents' temp folder, readable unasked),
                 readable.ts (other folders a session may read unasked: the repos beside its own)
+  conversation/ the parent of a spec's conversation, which is no lane: parent.ts (when it is called, one call at a
+                time per spec), brief.ts (what each call is told), tools.ts (relay, answer, stop, and what it refuses)
   lanes/        service.ts (lifecycle: worktree → session → events → outcome), slots.ts (lane cap),
+                inbox.ts (messages to a running session, and whether it took one relayed to it),
                 folders.ts (a lane's folder, with a worktree per repo: laid out, committed, measured, removed),
                 confinement.ts (what a lane's shell commands and edits may change, and whether this machine
                 can sandbox them), instructions.ts (the standing instructions a session is started with),
@@ -238,14 +244,17 @@ plugins/factree/   the Claude Code plugin: skills/spec, skills/plan, skills/spec
 src/web/        React UI (CSS Modules, tokens in theme.css): App.tsx is the shell, pages/ the stations,
                 standing.ts where a spec stands at each station (the words and links that connect them),
                 deletion.ts what deleting a spec takes with it (the confirmation's lines),
-                components/SessionDock.tsx the session dock, the only place Session.tsx is drawn,
-                dock.ts the dock's words (who, state, "No session: …") and which agent a page docks,
+                components/SessionDock.tsx the dock, the only place Conversation.tsx and Session.tsx are drawn,
+                components/Conversation.tsx a spec's one conversation, its message box and "Change spec",
+                dock.ts the dock's words (who, state, the latest line) and which agents it can show,
+                dockAgent.ts which agent's session is opened in place of the conversation,
                 dockOpen.ts whether the dock is open (the person's setting, kept in the browser),
                 waiting.ts what waits on the person, in order, and the words that count it,
                 dockSeen.ts opens the dock once per thing that waits (which were seen, kept in the browser),
                 attempt.ts carries out an input and keeps the one line that says it failed,
                 in components/: WaitingCards.tsx the dock's cards and their keys, MessageBox.tsx its message box,
-                Notice.tsx the red line, NoSession.tsx the dock's body on a step with no agent,
+                QuestionAnswer.tsx the ways to answer a question (on a card and on its line),
+                Notice.tsx the red line,
                 panelLimits.ts how small and large the sidebar and the dock may be in a given window,
                 panelSize.ts the sizes the person gave them (kept in the browser),
                 components/PanelEdge.tsx the edge that resizes either of them,

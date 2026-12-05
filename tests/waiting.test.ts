@@ -4,7 +4,7 @@ import { specFile } from '../src/shared/home.ts';
 import type { EventBody, FactoryEvent } from '../src/shared/events.ts';
 import { projectLine } from '../src/shared/lanes.ts';
 import { projectSpecs } from '../src/shared/specs.ts';
-import { countWords, waitingOf, waitingOfSpec, type Waiting } from '../src/web/waiting.ts';
+import { countWords, waitingOf, waitingOfSpec, withoutConsidered, type Waiting } from '../src/web/waiting.ts';
 
 type Role = 'spec' | 'plan' | 'build' | 'verify';
 type Step = [subject: string, event: EventBody];
@@ -84,4 +84,22 @@ test("the spec's own hold comes last, and its id does not follow the file's cont
 
 test('how many wait, in words [R3.S3]', () => {
   assert.deepEqual([0, 1, 3].map(countWords), ['', '1 needs you', '3 need you']);
+});
+
+test('a question the parent is considering does not wait, and its agent asks nothing of the person [spec-conversation#R4.S1]', () => {
+  const { lanes } = after([['t5', created('build', 's')], ['t5', asks('q1')]]);
+  const seen = withoutConsidered(lanes, { s: ['q1'] });
+  assert.deepEqual(waitingOf(seen), []);
+  assert.equal(seen[0]!.state, 'running');
+  assert.equal(lanes[0]!.state, 'needs-you');
+});
+
+test('left to the person it waits as before, and so does whatever else the agent asks [spec-conversation#R4.S2]', () => {
+  const { lanes } = after([['t2', created('build', 's')], ['t2', asks('q1')]]);
+  assert.deepEqual(ids(waitingOf(withoutConsidered(lanes, {}))), ['q:q1']);
+  assert.equal(withoutConsidered(lanes, {})[0]!.state, 'needs-you');
+  const more = after([['t2', created('build', 's')], ['t2', asks('q1')], ['t2', wants('a1')]]).lanes;
+  const seen = withoutConsidered(more, { s: ['q1'] });
+  assert.deepEqual(ids(waitingOf(seen)), ['a:a1']);
+  assert.equal(seen[0]!.state, 'needs-you');
 });

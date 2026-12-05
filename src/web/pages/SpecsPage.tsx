@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import { specFile } from '../../shared/home.ts';
 import { clock, isLive, type LaneView } from '../../shared/lanes.ts';
+import type { ConversationsState } from '../../shared/conversation.ts';
 import type { SpecView } from '../../shared/specs.ts';
 import { writeSpec } from '../api.ts';
 import { useAttempt } from '../attempt.ts';
 import { Composer } from '../components/Composer.tsx';
 import { KeyHints } from '../components/KeyHints.tsx';
 import { SessionDock } from '../components/SessionDock.tsx';
-import { homeWriters } from '../dock.ts';
+import { homeWriters, writerLines } from '../dock.ts';
 import { setDockOpen } from '../dockOpen.ts';
 import type { Connection } from '../hooks.ts';
 import { useKeys, useNow } from '../hooks.ts';
 import { waitingOf } from '../waiting.ts';
 import styles from './SpecsPage.module.css';
 
-const HINTS = ['N new spec', 'J/K specs being written', 'L session', '/ message', 'I interrupt', 'X stop', 'T take over'];
+const HINTS = ['N new spec', 'J/K specs being written', 'L conversation', '/ message', 'I interrupt', 'X stop', 'T take over'];
 
 /** What a writer is waiting on a person for: one name per open question or permission request. */
 const openAsks = (lane: LaneView): string[] => [...lane.questions.map((question) => `q:${question.questionId}`), ...lane.asks.map((ask) => `a:${ask.requestId}`)];
@@ -23,13 +24,14 @@ interface Props {
   repo: string;
   specs: SpecView[];
   lanes: LaneView[];
+  conversations: ConversationsState;
   connection: Connection;
   /** Something that just happened elsewhere and is worth saying here: "Deleted link-report." */
   said: string | null;
 }
 
 /** Home: where a new spec starts, from a sentence. The specs themselves are in the sidebar. */
-export function SpecsPage({ repo, specs, lanes, connection, said }: Props) {
+export function SpecsPage({ repo, specs, lanes, conversations, connection, said }: Props) {
   const composer = useRef<HTMLInputElement>(null);
   const { attempt, notice } = useAttempt();
 
@@ -105,7 +107,7 @@ export function SpecsPage({ repo, specs, lanes, connection, said }: Props) {
           </div>
         )}
       </main>
-      {selected && <SessionDock waiting={waitingOf([selected])} lanes={lanes} attempt={attempt} notice={notice} lane={selected} none="" />}
+      {selected && <SessionDock waiting={waitingOf([selected])} lanes={lanes} attempt={attempt} notice={notice} lane={selected} lines={writerLines(conversations, selected)} />}
     </>
   );
 }

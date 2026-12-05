@@ -142,6 +142,8 @@ export type FactoryOnlyEvent =
         repos?: LaneRepo[];
         /** The model asked for; absent means the person's Claude Code default. The one that ran is in `session.started`. */
         model?: string;
+        /** The person's own words that started this agent, when it was started by saying something. */
+        said?: string;
       };
     }
   /**
@@ -214,8 +216,22 @@ export type FactoryOnlyEvent =
   | { type: 'scenario.checking'; data: { scenarioId: string } }
   /** The verifier's ruling on one scenario, with what it did to reach it. */
   | { type: 'scenario.verdict'; data: { scenarioId: string; verdict: 'pass' | 'fail'; method: string; detail: string; expected?: string; got?: string } }
-  /** The human typed a message into the running session. */
-  | { type: 'user.said'; data: { text: string } }
+  /** The human typed a message into the running session. `via` says the spec's parent passed it on. */
+  | { type: 'user.said'; data: { text: string; via?: 'parent' } }
+  /** The person said something to the spec's parent. This and the next five events have the subject `spec:<id>`. */
+  | { type: 'conversation.said'; data: { text: string } }
+  /** The parent replied. */
+  | { type: 'parent.said'; data: { text: string } }
+  /** The parent passed a message to the agent named `to`. `reason` says why it did not arrive. */
+  | { type: 'parent.relayed'; data: { to: string; text: string; delivered: boolean; reason?: string } }
+  /** The parent answered an agent's question. `from` is what settles it: a requirement id (`R2`), or `message:<seq>` of a `conversation.said`. */
+  | { type: 'parent.answered'; data: { to: string; laneId: string; questionId: string; answer: string; from: string } }
+  /** The parent is looking at an agent's question: it does not wait on the person until `parent.answered` or `parent.ran`. */
+  | { type: 'parent.considering'; data: { laneId: string; questionId: string } }
+  /** The parent stopped an agent, by name, or `all` of them, because the person asked. */
+  | { type: 'parent.stopped'; data: { who: string } }
+  /** One model call of the parent ended: what it cost, or why it failed. Ends any open consideration of the spec. */
+  | { type: 'parent.ran'; data: { costUsd?: number; error?: string } }
   /** The human cut the current turn short; the session now waits for their next message. */
   | { type: 'session.interrupted'; data: Record<string, never> }
   /** The session asks the human something only they can decide; it waits for the answer. */

@@ -8,15 +8,14 @@ import { Lane } from '../components/Lane.tsx';
 import { canResume } from '../components/Session.tsx';
 import { SessionDock, type DockShared } from '../components/SessionDock.tsx';
 import { TaskRow } from '../components/TaskRow.tsx';
-import { NO_SESSION, noSessionForTask } from '../dock.ts';
 import { useKeys, useNow } from '../hooks.ts';
 import { branchesOf, buildStanding, isOffered, pullRequests, soloOf, unopened, wholeBuild } from '../standing.ts';
 import styles from './BuildStep.module.css';
 
 /**
  * Step 3. Build: one agent per task of the plan, each in its own copy of the repo (or of every repo), their work
- * combined into one build. Below them, any single-agent fix sent back from Verify. The selected row's agent is
- * the one in the session dock.
+ * combined into one build. Below them, any single-agent fix sent back from Verify. The selected row is what the
+ * dock's buttons act on; each agent's session opens from its line in the dock's conversation.
  */
 export function BuildStep({ spec, lanes, dock }: { spec: SpecView; lanes: LaneView[]; dock: DockShared }) {
   /** The selected row: `task:<id>` or `lane:<id>`. */
@@ -81,7 +80,7 @@ export function BuildStep({ spec, lanes, dock }: { spec: SpecView; lanes: LaneVi
         ? `Fixed in ${clock((solo.endedAt ?? now) - solo.startedAt)}: ${solo.diff.files} ${solo.diff.files === 1 ? 'file' : 'files'} changed, +${solo.diff.added} −${solo.diff.removed}. ${
             solo.closed === 'merged' ? 'Merged into your branch.' : solo.closed === 'discarded' ? 'Discarded.' : reach(solo)
           }`
-        : `${solo.error ?? 'It did not finish.'} Resume it in its session (R), or send the scenario back again from Verify.`
+        : `${solo.error ?? 'It did not finish.'} Resume it (R), or send the scenario back again from Verify.`
     : !build
       ? !approved
         ? `Nothing is planned or built yet. A planner starts when the spec is approved; build agents then start by themselves.${spec.blocker ? ` Not ready: ${spec.blocker}` : ''}`
@@ -141,13 +140,16 @@ export function BuildStep({ spec, lanes, dock }: { spec: SpecView; lanes: LaneVi
       </main>
       <SessionDock
         {...dock}
-        lane={shown}
-        none={task ? noSessionForTask(task.id) : NO_SESSION.build}
         actions={
           <>
             {retryable && (
               <button type="button" onClick={() => attempt(retryTask(spec.id, retryable.id))} title="Build this task again, without redoing the others">
                 Retry {retryable.id} <span className={styles.key}>R</span>
+              </button>
+            )}
+            {resumable && !task && (
+              <button type="button" onClick={() => attempt(resumeLane(resumable.id))} title="Carry on in the same session and worktree">
+                Resume <span className={styles.key}>R</span>
               </button>
             )}
             {/* The build is discarded as one, not task by task. */}

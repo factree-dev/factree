@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useState } from 'react';
+import { emptyConversations, reduceConversations, type ConversationsState } from '../shared/conversation.ts';
 import type { FactoryEvent } from '../shared/events.ts';
 import { emptyLine, reduceLine, type LineState } from '../shared/lanes.ts';
 import { emptySpecs, reduceSpecs, type SpecsState } from '../shared/specs.ts';
@@ -10,10 +11,15 @@ export type Connection = 'connecting' | 'live' | 'reconnecting';
 export interface Factory {
   line: LineState;
   specs: SpecsState;
+  conversations: ConversationsState;
 }
 
-const emptyFactory: Factory = { line: emptyLine, specs: emptySpecs };
-const reduceFactory = (state: Factory, event: FactoryEvent): Factory => ({ line: reduceLine(state.line, event), specs: reduceSpecs(state.specs, event) });
+const emptyFactory: Factory = { line: emptyLine, specs: emptySpecs, conversations: emptyConversations };
+const reduceFactory = (state: Factory, event: FactoryEvent): Factory => ({
+  line: reduceLine(state.line, event),
+  specs: reduceSpecs(state.specs, event),
+  conversations: reduceConversations(state.conversations, event),
+});
 
 export function useFactory(): Factory & { connection: Connection } {
   const [factory, dispatch] = useReducer(reduceFactory, emptyFactory);

@@ -4,6 +4,7 @@ import { mkdir } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import path from 'node:path';
 import { HOME_DIR } from '../shared/home.ts';
+import { Parent } from './conversation/parent.ts';
 import { EventLog } from './eventlog/store.ts';
 import { excludeLocally, git, headCommit } from './git/repo.ts';
 import { findWorkspace, NO_WORKSPACE } from './git/workspace.ts';
@@ -79,9 +80,11 @@ export async function createApp(options: AppOptions): Promise<App> {
   const tasks = new TaskBuilds(log, lanes, taskBrief, workspace, options.buildModel);
   const approvals = new Approvals(log);
   const builds = new SpecBuilds(log, lanes, planner, tasks, approvals, person);
+  const parent = new Parent({ log, lanes, runtime: options.runtime, root, settled: () => tasks.idle() });
+  parent.recover();
   const specs = new SpecWatcher(log, root);
   const flow = new Flow(log, specs, approvals, planner);
-  const unwatch = [verifier.watch(), planner.watch(), tasks.watch(), builds.watch(), flow.watch()];
+  const unwatch = [parent.watch(), verifier.watch(), planner.watch(), tasks.watch(), builds.watch(), flow.watch()];
   const namer = new Namer(lanes);
   const pullRequests = options.pullRequests === false ? null : new PullRequests(log, workspace, namer, options.pullRequests);
   if (pullRequests) unwatch.push(pullRequests.watch());
@@ -94,6 +97,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     landing: new Landing(log, workspace),
     builds,
     flow,
+    parent,
     deleter: new SpecDeleter(log, lanes, specs, workspace),
     approver: person,
     writer: new SpecWriter(log, lanes, root),
@@ -125,6 +129,7 @@ export async function createApp(options: AppOptions): Promise<App> {
       specs.stop();
       for (const stop of unwatch) stop();
       namer.close();
+      await parent.idle();
       lanes.stopAll();
       await lanes.idle();
       await tasks.idle();

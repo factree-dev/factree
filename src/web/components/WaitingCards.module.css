@@ -15,21 +15,3 @@
 .stack > * {
   flex: none;
 }
-.own {
-  margin-top: 10px;
-  display: flex;
-  gap: 8px;
-}
-.own input {
-  flex: 1;
-  min-width: 0;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--amber-line);
-  background: transparent;
-  font-size: 14px;
-}
-.own input::placeholder {
-  color: var(--amber-soft);
-  opacity: 0.6;
-}

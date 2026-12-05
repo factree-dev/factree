@@ -6,7 +6,6 @@ import { KeyHints, VERIFY_HINTS } from '../components/KeyHints.tsx';
 import { ScenarioDetail } from '../components/ScenarioDetail.tsx';
 import { ScenarioTile } from '../components/ScenarioTile.tsx';
 import { SessionDock, type DockShared } from '../components/SessionDock.tsx';
-import { NO_SESSION, verifyAgentOf } from '../dock.ts';
 import { go, useKeys } from '../hooks.ts';
 import { isOffered, pullRequests, specHold, unopened } from '../standing.ts';
 import { specKey } from '../tone.ts';
@@ -14,8 +13,7 @@ import styles from './VerifyPage.module.css';
 
 /**
  * Step 4. Verify: each scenario of the spec, proved or not by a verifier that never saw the build.
- * The session dock holds the spec's latest verifier (or, while it runs, the agent that names the pull request's
- * branch) and the step's two buttons.
+ * The session dock holds the spec's conversation and the step's two buttons.
  */
 export function VerifyStep({ spec, lanes, dock }: { spec: SpecView; lanes: LaneView[]; dock: DockShared }) {
   const [chosen, setChosen] = useState<string | null>(null);
@@ -111,8 +109,6 @@ export function VerifyStep({ spec, lanes, dock }: { spec: SpecView; lanes: LaneV
       </main>
       <SessionDock
         {...dock}
-        lane={verifyAgentOf(spec, lanes)}
-        none={NO_SESSION.verify}
         actions={
           <>
             {red && (
