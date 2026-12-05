@@ -202,6 +202,7 @@ event log. Keep the folder out of git (under `.factree/`, say). With `FACTREE_RU
 ```
 src/shared/     event vocabulary and the projections: lanes, race numbers, specs with their plan, build and
                 scoreboard; build.ts says where a plan and a build stand and which tasks may start;
+                conversation.ts is a spec's one conversation and what its parent spends;
                 pushed.ts says which branches of origin Factree pushed for a spec; work.ts where a lane's work is,
                 repo by repo; merge-order.ts in which order a build's pull requests are merged
                 (pure; used by server and UI); home.ts owns the paths of `.factree/` and its specs folder
