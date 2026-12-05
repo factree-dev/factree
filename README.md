@@ -215,6 +215,7 @@ src/server/
                 session-temp.ts (the agents' temp folder, readable unasked),
                 readable.ts (other folders a session may read unasked: the repos beside its own)
   lanes/        service.ts (lifecycle: worktree → session → events → outcome), slots.ts (lane cap),
+                inbox.ts (messages to a running session, and whether it took one relayed to it),
                 folders.ts (a lane's folder, with a worktree per repo: laid out, committed, measured, removed),
                 confinement.ts (what a lane's shell commands and edits may change, and whether this machine
                 can sandbox them), instructions.ts (the standing instructions a session is started with),
