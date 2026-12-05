@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import type { ConversationLine } from '../../shared/conversation.ts';
 import { clock, isLive, type LaneView } from '../../shared/lanes.ts';
 import type { Attempt } from '../attempt.ts';
 import { activityOf, latestWords, openedAgent, pickedUpIn, stateWord, whoOf } from '../dock.ts';
@@ -9,6 +10,7 @@ import { usePanelSize } from '../panelSize.ts';
 import { money, toneColor, toneOf } from '../tone.ts';
 import { countWords, type Waiting } from '../waiting.ts';
 import { Conversation, type Talk } from './Conversation.tsx';
+import { toAgent, toParent } from './MessageBox.tsx';
 import { PanelEdge } from './PanelEdge.tsx';
 import { Session, useSessionKeys } from './Session.tsx';
 import session from './Session.module.css';
@@ -33,8 +35,8 @@ type Props = Omit<DockShared, 'talk'> & {
   actions?: ReactNode;
 } & (
     | { talk: Talk; lane?: never }
-    /** Home, where a spec being written has no conversation yet: the dock is its writer's session. */
-    | { talk?: never; lane: LaneView }
+    /** Home, where a spec being written has no file yet: its conversation so far, and the writer to talk to. */
+    | { talk?: never; lane: LaneView; lines: ConversationLine[] }
   );
 
 /**
@@ -45,12 +47,18 @@ type Props = Omit<DockShared, 'talk'> & {
  * the bar is the heading, with what waits on the person right under it. A page renders it as the last child of the
  * content column.
  */
-export function SessionDock({ talk, lane, waiting, lanes, attempt, notice, actions }: Props) {
+export function SessionDock(props: Props) {
+  const { talk, waiting, lanes, attempt, notice, actions } = props;
   const open = useDockOpen();
-  const openedId = useDockAgent(talk?.spec.id);
-  const opened = talk && openedAgent(talk.spec, lanes, openedId);
+  /** Whose conversation: the spec's, or that of a spec being written, which is its writer's until it names one. */
+  const place = talk ? talk.spec.id : `new:${props.lane!.id}`;
+  const lines = talk ? talk.lines : props.lines!;
+  const openedId = useDockAgent(place);
+  // A writer whose conversation is gone (it ended without a spec) has only its own session to show.
+  const opened = talk ? openedAgent(talk.spec, lanes, openedId) : openedId === props.lane!.id || lines.length === 0 ? props.lane : undefined;
   /** The agent whose session is shown; none while the conversation is. */
-  const shown = talk ? opened : lane;
+  const shown = opened;
+  const backToTalk = shown !== undefined && lines.length > 0;
   const now = useNow(shown !== undefined && isLive(shown));
   const input = useRef<HTMLInputElement>(null);
   /** The cursor goes in the message box that `/` opened the dock for. */
@@ -62,7 +70,7 @@ export function SessionDock({ talk, lane, waiting, lanes, attempt, notice, actio
       toFocus.current = true;
       setDockOpen(true);
     },
-    ...(open && opened ? { Escape: () => openAgent(null) } : {}),
+    ...(open && backToTalk ? { Escape: () => openAgent(null) } : {}),
   });
   useEffect(() => {
     if (open && toFocus.current) input.current?.focus();
@@ -71,11 +79,11 @@ export function SessionDock({ talk, lane, waiting, lanes, attempt, notice, actio
   // Open, the session binds I, X and T itself; closed, they still reach the agent the bar names.
   useSessionKeys(open ? undefined : shown, attempt);
 
-  const activity = shown ? activityOf(shown) : talk ? latestWords(talk.lines) : '';
+  const activity = shown ? activityOf(shown) : latestWords(lines);
   const time = shown ? clock((shown.endedAt ?? now) - shown.startedAt) : '';
   const count = countWords(waiting.length);
   return (
-    <DockFrame open={open} label={shown || !talk ? 'Session' : 'Conversation'}>
+    <DockFrame open={open} label={shown ? 'Session' : 'Conversation'}>
       <button type="button" className={styles.bar} aria-expanded={open} onClick={() => setDockOpen(!open)} title={open ? 'Close the dock' : 'Open the dock'}>
         {count && <span className={styles.count}>{count}</span>}
         <span className={styles.words}>
@@ -86,7 +94,7 @@ export function SessionDock({ talk, lane, waiting, lanes, attempt, notice, actio
                 {whoOf(shown)} · <span style={{ color: toneColor[toneOf[shown.state]] }}>{stateWord(shown)}</span>
               </>
             ) : (
-              `Conversation · ${talk?.spec.id}`
+              `Conversation · ${talk ? talk.spec.id : 'new spec'}`
             )}
           </span>
           {open ? (
@@ -117,7 +125,7 @@ export function SessionDock({ talk, lane, waiting, lanes, attempt, notice, actio
             resumable={talk && pickedUpIn(talk.spec, shown)}
             actions={
               <>
-                {talk && (
+                {backToTalk && (
                   <button type="button" onClick={() => openAgent(null)} title="Close this session and go back to the conversation">
                     ← Conversation<span className={session.key}>Esc</span>
                   </button>
@@ -127,7 +135,20 @@ export function SessionDock({ talk, lane, waiting, lanes, attempt, notice, actio
             }
           />
         ) : (
-          talk && <Conversation key={talk.spec.id} {...talk} lanes={lanes} attempt={attempt} notice={notice} inputRef={input} actions={actions} />
+          <Conversation
+            key={place}
+            place={place}
+            label={talk ? talk.spec.id : props.lane!.title}
+            lines={lines}
+            considering={talk?.considering ?? []}
+            to={talk ? toParent(talk.spec) : toAgent(props.lane!, false)}
+            spec={talk?.spec}
+            lanes={lanes}
+            attempt={attempt}
+            notice={notice}
+            inputRef={input}
+            actions={actions}
+          />
         ))}
     </DockFrame>
   );

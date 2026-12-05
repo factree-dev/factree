@@ -4,7 +4,8 @@ import type { EventBody, FactoryEvent } from '../src/shared/events.ts';
 import { planCanResume } from '../src/shared/build.ts';
 import { projectLine, type LaneView } from '../src/shared/lanes.ts';
 import type { SpecView } from '../src/shared/specs.ts';
-import { activityOf, homeWriters, latestWords, openedAgent, pickedUpIn, specWriterOf, stateWord, whoOf } from '../src/web/dock.ts';
+import { projectConversations } from '../src/shared/conversation.ts';
+import { activityOf, homeWriters, latestWords, openedAgent, pickedUpIn, specWriterOf, stateWord, whoOf, writerLines } from '../src/web/dock.ts';
 import { stepOf } from '../src/web/standing.ts';
 
 type Role = LaneView['role'];
@@ -125,4 +126,23 @@ test('open or closed: closed at first, kept in the browser, and storage that ref
 
 test('the branch namer is answered at Verify', () => {
   assert.equal(stepOf({ role: 'name' }), '/verify');
+});
+
+test('R1.S2 a spec being written has a conversation on Home that starts with the person’s sentence, before its writer finishes', () => {
+  const said = 'make retries use the default model';
+  const story: [string, EventBody][] = [
+    ['lane-1-aa', { ...created('spec'), data: { ...(created('spec') as Extract<EventBody, { type: 'lane.created' }>).data, said } }],
+    ['lane-1-aa', { type: 'question.asked', data: { questionId: 'q', text: 'What should happen when it fails?' } }],
+  ];
+  const events = story.map(([laneId, body], index) => ({ ...body, seq: index + 1, ts: index, laneId }) as FactoryEvent);
+  const writer = homeWriters(projectLine(events).lanes)[0]!;
+  const lines = writerLines(projectConversations(events), writer);
+  assert.deepEqual(lines[0] && [lines[0].kind, lines[0].text], ['you', said]);
+  assert.equal(lines.at(-1)?.text, 'asks: What should happen when it fails?');
+
+  // Once it names its spec, the lines are that spec's; a writer that ended without one has none.
+  const drafted = [...events, { type: 'spec.drafted', data: { specId: 'x' }, seq: 3, ts: 3, laneId: 'lane-1-aa' } as FactoryEvent];
+  assert.equal(writerLines(projectConversations(drafted), projectLine(drafted).lanes[0]!)[0]?.text, said);
+  const failed = [...events, { type: 'lane.finished', data: { outcome: 'failed' }, seq: 3, ts: 3, laneId: 'lane-1-aa' } as FactoryEvent];
+  assert.deepEqual(writerLines(projectConversations(failed), projectLine(failed).lanes[0]!), []);
 });

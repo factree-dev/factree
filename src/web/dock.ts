@@ -1,7 +1,7 @@
 // The words the session dock and the pages around it share: who an agent is, how its state reads, what the bar
 // says of a conversation, and which agents a dock can show. Pure: no I/O, no clock.
 import { planCanResume } from '../shared/build.ts';
-import type { ConversationLine } from '../shared/conversation.ts';
+import type { ConversationLine, ConversationsState } from '../shared/conversation.ts';
 import { isLive, lanesOfSpec, type LaneView } from '../shared/lanes.ts';
 import type { SpecView } from '../shared/specs.ts';
 import { labelOf } from './tone.ts';
@@ -43,3 +43,10 @@ export const homeWriters = (lanes: LaneView[]): LaneView[] => {
   const last = writers.at(-1);
   return writers.filter((lane) => isLive(lane) || (lane === last && lane.state === 'failed'));
 };
+
+/**
+ * The conversation of a spec still being written, from the person's sentence on: the writer's own lines until it
+ * names its spec, then that spec's. Empty for a writer that ended without one.
+ */
+export const writerLines = (conversations: ConversationsState, lane: LaneView): ConversationLine[] =>
+  conversations.unplaced[lane.id] ?? (lane.draftedSpecId === undefined ? undefined : conversations.bySpec[lane.draftedSpecId]) ?? [];

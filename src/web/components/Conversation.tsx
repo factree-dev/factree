@@ -8,7 +8,7 @@ import { specWriterOf, whoOf } from '../dock.ts';
 import { openAgent } from '../dockAgent.ts';
 import { useKeys } from '../hooks.ts';
 import styles from './Conversation.module.css';
-import { MessageBox, toParent } from './MessageBox.tsx';
+import { MessageBox, type Recipient } from './MessageBox.tsx';
 import { QuestionAnswer } from './QuestionAnswer.tsx';
 import session from './Session.module.css';
 
@@ -20,7 +20,17 @@ export interface Talk {
   considering: string[];
 }
 
-interface Props extends Talk {
+interface Props {
+  /** Whose conversation, and what keeps its draft and scroll: a spec's id, or `new:<lane id>` for one being written. */
+  place: string;
+  /** What it is named for the reader of a screen. */
+  label: string;
+  lines: ConversationLine[];
+  considering: string[];
+  /** Who the message box speaks to. */
+  to: Recipient;
+  /** The spec it belongs to, once there is one: only then can the person change it (C). */
+  spec?: SpecView;
   /** Every agent there is: a line opens the one it is about. */
   lanes: LaneView[];
   attempt: Attempt;
@@ -57,16 +67,17 @@ function useKeptDraft(specId: string) {
 
 /**
  * A spec's one conversation: what the person and the parent said, and a line for what the agents under it did.
- * What is typed goes to the parent; "Change spec" (C) hands it to a new spec writer instead. Shown only in the
- * session dock.
+ * What is typed goes to `to`: the parent, or the writer of a spec that has no file yet. "Change spec" (C) hands it
+ * to a new spec writer instead. Shown only in the session dock.
  */
-export function Conversation({ spec, lines, considering, lanes, attempt, notice, inputRef, actions }: Props) {
-  const [draft, setDraft] = useKeptDraft(spec.id);
+export function Conversation({ place, label, lines, considering, to, spec, lanes, attempt, notice, inputRef, actions }: Props) {
+  const [draft, setDraft] = useKeptDraft(place);
   const [changing, setChanging] = useState(false);
-  const writer = specWriterOf(spec, lanes);
+  const writer = spec && specWriterOf(spec, lanes);
   const writing = writer !== undefined && isLive(writer);
 
   const change = async () => {
+    if (!spec) return;
     if (draft.trim() === '') return inputRef.current?.focus();
     if (writing || changing) return;
     const sent = draft;
@@ -75,22 +86,24 @@ export function Conversation({ spec, lines, considering, lanes, attempt, notice,
     setChanging(false);
     if (worked) setDraft((now) => (now === sent ? '' : now));
   };
-  useKeys({ c: () => void change() });
+  useKeys(spec ? { c: () => void change() } : {});
 
   return (
-    <section className={session.session} aria-label={`Conversation: ${spec.id}`}>
-      <Lines spec={spec} lines={lines} considering={considering} lanes={lanes} attempt={attempt} />
-      <MessageBox to={toParent(spec)} draft={draft} onDraft={setDraft} attempt={attempt} notice={notice} inputRef={inputRef} />
+    <section className={session.session} aria-label={`Conversation: ${label}`}>
+      <Lines place={place} lines={lines} considering={considering} lanes={lanes} attempt={attempt} />
+      <MessageBox to={to} draft={draft} onDraft={setDraft} attempt={attempt} notice={notice} inputRef={inputRef} />
       <div className={session.foot}>
         <div className={session.actions}>
-          <button
-            type="button"
-            onClick={() => void change()}
-            disabled={writing || changing}
-            title={writing ? 'A spec writer is already at work: open it from its line' : 'Start a spec writer that changes the spec as the message box says'}
-          >
-            Change spec<span className={session.key}>C</span>
-          </button>
+          {spec && (
+            <button
+              type="button"
+              onClick={() => void change()}
+              disabled={writing || changing}
+              title={writing ? 'A spec writer is already at work: open it from its line' : 'Start a spec writer that changes the spec as the message box says'}
+            >
+              Change spec<span className={session.key}>C</span>
+            </button>
+          )}
           {actions}
         </div>
       </div>
@@ -98,7 +111,7 @@ export function Conversation({ spec, lines, considering, lanes, attempt, notice,
   );
 }
 
-function Lines({ spec, lines, considering, lanes, attempt }: Talk & { lanes: LaneView[]; attempt: Attempt }) {
+function Lines({ place, lines, considering, lanes, attempt }: Pick<Props, 'place' | 'lines' | 'considering' | 'lanes' | 'attempt'>) {
   const scroller = useRef<HTMLOListElement>(null);
   /** The list's size when it was last seen to change. */
   const seen = useRef({ width: 0, height: 0 });
@@ -114,12 +127,12 @@ function Lines({ spec, lines, considering, lanes, attempt }: Talk & { lanes: Lan
   const settle = () => {
     const list = scroller.current;
     if (!list) return;
-    const place = placeOf(spec.id);
-    list.scrollTop = place.pinned ? list.scrollHeight : place.top;
+    const where = placeOf(place);
+    list.scrollTop = where.pinned ? list.scrollHeight : where.top;
   };
-  useLayoutEffect(settle, [spec.id]);
+  useLayoutEffect(settle, [place]);
   useEffect(() => {
-    if (placeOf(spec.id).pinned) settle();
+    if (placeOf(place).pinned) settle();
   }, [lines.length]);
   useEffect(() => {
     const list = scroller.current;
@@ -130,7 +143,7 @@ function Lines({ spec, lines, considering, lanes, attempt }: Talk & { lanes: Lan
     });
     observer.observe(list);
     return () => observer.disconnect();
-  }, [spec.id]);
+  }, [place]);
 
   return (
     <div className={session.window}>
@@ -141,7 +154,7 @@ function Lines({ spec, lines, considering, lanes, attempt }: Talk & { lanes: Lan
           const list = event.currentTarget;
           // A scroll from before a change of size that the observer has yet to see: not the reader moving.
           if (list.clientWidth !== seen.current.width || list.clientHeight !== seen.current.height) return;
-          keep(spec.id, { top: list.scrollTop, pinned: list.scrollHeight - list.scrollTop - list.clientHeight < 32 });
+          keep(place, { top: list.scrollTop, pinned: list.scrollHeight - list.scrollTop - list.clientHeight < 32 });
         }}
       >
         {lines.length === 0 && <li className={styles.empty}>Nothing has been said or done yet.</li>}

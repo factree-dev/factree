@@ -122,7 +122,7 @@ closed bar names the spec and shows the latest line.
 - **A question** is a line in the conversation and a card above it; answer on either. While the parent is looking
   at a question there is no card and nothing counts it as waiting on you.
 
-On the home page, where a spec being written has no conversation yet, the dock is that spec writer's session.
+On the home page a spec being written has no file yet, but it already has its conversation: the dock shows it, starting with the sentence the person typed, and a message there goes to the writer. Its line opens the writer's session, and `Esc` goes back. Once the writer names the spec, the same lines are that spec's conversation. A writer that ended without a spec shows its session.
 
 - **What waits on you:** on a spec's page, a card for every question, permission request and held collision of
   that spec's agents, and for a spec saved by hand or not ready, sits at the top of the open dock on every step

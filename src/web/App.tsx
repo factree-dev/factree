@@ -110,7 +110,7 @@ export function App() {
         {place === 'spec' ? (
           <SpecShell specs={specs.specs} lanes={lanes} conversations={conversations} specId={specId} part={part} connection={connection} onDelete={() => open !== undefined && setDeleting(open)} />
         ) : (
-          <SpecsPage repo={meta?.repo ?? ''} specs={specs.specs} lanes={lanes} connection={connection} said={said} />
+          <SpecsPage repo={meta?.repo ?? ''} specs={specs.specs} lanes={lanes} conversations={conversations} connection={connection} said={said} />
         )}
       </div>
       {deleting !== null && <DeleteSpec specId={deleting} specs={specs.specs} lanes={lanes} onCancel={() => closeDelete()} onDone={closeDelete} />}
