@@ -6,12 +6,14 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { createApp, type App } from '../src/server/app.ts';
+import { instructionsFor } from '../src/server/lanes/instructions.ts';
 import { FakeRuntime } from '../src/server/runtime/fake.ts';
 import { trespass } from '../src/server/runtime/off-limits.ts';
 import type { Runtime, SessionRequest } from '../src/server/runtime/runtime.ts';
 import { parseSpec, specKey } from '../src/server/specs/parse.ts';
 import { approvalBlocker, validateSpec } from '../src/server/specs/validate.ts';
 import { verifierPrompt } from '../src/server/verify/prompt.ts';
+import { reportTool, type ScenarioReport } from '../src/server/verify/report-tool.ts';
 import { SPECS_DIR, specFile, specFolder } from '../src/shared/home.ts';
 import type { FactoryEvent } from '../src/shared/events.ts';
 import { projectLine } from '../src/shared/lanes.ts';
@@ -211,6 +213,27 @@ test('the verifier is briefed by the spec alone', () => {
   assert.ok(prompt.includes('never seen how this code was written'));
 });
 
+test('the report tool records clipped reports and nothing it refuses', async () => {
+  const reports: ScenarioReport[] = [];
+  const tool = reportTool(['R1.S1'], (report) => reports.push(report));
+  await tool.handle({ scenario: 'R9.S9', status: 'checking' });
+  await tool.handle({ scenario: 'R1.S1', status: 'maybe' });
+  await tool.handle({ scenario: 'R1.S1', status: 'pass', method: 'api' });
+  assert.deepEqual(reports, []);
+  assert.equal(await tool.handle({ scenario: 'R1.S1', status: 'checking' }), 'Noted: checking R1.S1.');
+  assert.equal(await tool.handle({ scenario: 'R1.S1', status: 'fail', method: 'm'.repeat(100), detail: 'd'.repeat(5000), got: 'g'.repeat(500) }), 'Recorded: R1.S1 fail.');
+  assert.deepEqual(reports[0], { scenarioId: 'R1.S1', status: 'checking' });
+  const ruling = reports[1]!;
+  assert.ok(ruling.status === 'fail');
+  assert.deepEqual([ruling.method.length, ruling.detail.length, ruling.got!.length, ruling.expected], [80, 4000, 400, undefined]);
+});
+
+test('a verifier outside a lane gets the same standing instructions', () => {
+  const text = instructionsFor({ role: 'verify', branch: 'main', ports: [5990, 5999] });
+  assert.ok(text.includes('on branch main') && text.includes('You are verifying, not building') && text.includes('ports 5990-5999'));
+  assert.ok(!text.includes('Nobody is asked for permission'));
+});
+
 // --- the whole loop, with a scripted runtime that records what each session was given ---
 
 let repo: ReturnType<typeof tempRepo>;
@@ -303,6 +326,7 @@ test('build, verify in a fresh context, send the red one back, verify again, dis
   assert.match(trespass({ file_path: design }, verifyRequest.cwd, verifyRequest.offLimits!)!, /off limits/);
   assert.equal(trespass({ file_path: path.join(verifyRequest.cwd, 'fake', 'R1.txt') }, verifyRequest.cwd, verifyRequest.offLimits!), null);
   assert.equal((await verifyRequest.beforeEdit(path.join(verifyRequest.cwd, 'x.ts'))).proceed, false);
+  assert.equal(verifyRequest.instructions, instructionsFor({ role: 'verify', branch: lane(verifyId).branch, ports: [Number(verifyRequest.env!.PORT), Number(verifyRequest.env!.PORT) + 9] }));
   assert.equal(await verifyRequest.tools![0]!.handle({ scenario: 'S9', status: 'pass' }), 'Unknown scenario. Use one of: R1.S1, R1.S2.');
   assert.match(await verifyRequest.tools![0]!.handle({ scenario: 'R1.S1', status: 'pass' }), /needs `method` and `detail`/);
 
