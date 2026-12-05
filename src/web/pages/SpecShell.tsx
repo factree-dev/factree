@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import type { ConversationsState } from '../../shared/conversation.ts';
 import type { LaneView } from '../../shared/lanes.ts';
 import type { SpecView } from '../../shared/specs.ts';
 import { useAttempt } from '../attempt.ts';
@@ -20,6 +21,7 @@ const KEY: Record<Step, string> = { spec: '1', plan: '2', build: '3', verify: '4
 interface Props {
   specs: SpecView[];
   lanes: LaneView[];
+  conversations: ConversationsState;
   specId: string | undefined;
   /** The part of the address after the spec's id: a step, or a tab of the Spec step. */
   part: string | undefined;
@@ -30,10 +32,10 @@ interface Props {
 
 /**
  * One spec, four steps. The strip at the top is the same on every step and says where the spec
- * stands at each. What waits on the person, carrying out what they do, and the line that says it failed are kept
- * here, because they outlive the open step; the step hands them to the session dock.
+ * stands at each. The conversation, what waits on the person, carrying out what they do, and the line that says it
+ * failed are kept here, because they outlive the open step; the step hands them to the session dock.
  */
-export function SpecShell({ specs, lanes, specId, part, connection, onDelete }: Props) {
+export function SpecShell({ specs, lanes, conversations, specId, part, connection, onDelete }: Props) {
   const step: Step = part === 'plan' || part === 'build' || part === 'verify' ? part : 'spec';
   const view: View = VIEWS.find((candidate) => candidate.view === part)?.view ?? 'story';
   const { attempt, notice, clear } = useAttempt();
@@ -62,7 +64,8 @@ export function SpecShell({ specs, lanes, specId, part, connection, onDelete }: 
       </main>
     );
   }
-  const dock: DockShared = { waiting, lanes, attempt, notice };
+  const talk = { spec, lines: conversations.bySpec[spec.id] ?? [], considering: conversations.considering[spec.id] ?? [] };
+  const dock: DockShared = { waiting, lanes, attempt, notice, talk };
   return (
     <>
       <div className={styles.bar}>

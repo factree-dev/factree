@@ -1,54 +1,59 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { clock, isLive, type LaneView } from '../../shared/lanes.ts';
 import type { Attempt } from '../attempt.ts';
-import { activityOf, stateWord, whoOf } from '../dock.ts';
+import { activityOf, latestWords, openedAgent, pickedUpIn, stateWord, whoOf } from '../dock.ts';
+import { openAgent, useDockAgent } from '../dockAgent.ts';
 import { setDockOpen, useDockOpen } from '../dockOpen.ts';
 import { useKeys, useNow } from '../hooks.ts';
 import { usePanelSize } from '../panelSize.ts';
 import { money, toneColor, toneOf } from '../tone.ts';
 import { countWords, type Waiting } from '../waiting.ts';
-import { NoSession } from './NoSession.tsx';
+import { Conversation, type Talk } from './Conversation.tsx';
 import { PanelEdge } from './PanelEdge.tsx';
 import { Session, useSessionKeys } from './Session.tsx';
+import session from './Session.module.css';
 import styles from './SessionDock.module.css';
 import { WaitingCards } from './WaitingCards.tsx';
 
-/** What the dock shows whichever step is open. `SpecShell` works it out once and each step hands it on. */
+/** What the dock of a spec's page shows whichever step is open. `SpecShell` works it out once and each step hands it on. */
 export interface DockShared {
-  /** One card each, above the session. */
+  /** One card each, above the conversation. */
   waiting: Waiting[];
   /** Every agent there is: a card may have to name one of another spec. */
   lanes: LaneView[];
   attempt: Attempt;
   /** The line that says the last input failed. */
   notice: string | null;
+  /** The spec's one conversation. */
+  talk: Talk;
 }
 
-interface Props extends DockShared {
-  /** The agent of what the person is looking at: the open step's, or the selected row's. */
-  lane: LaneView | undefined;
-  /** What the dock says when there is no such agent: a sentence beginning "No session: ". */
-  none: string;
+type Props = Omit<DockShared, 'talk'> & {
   /** Buttons that belong to the page showing this dock, such as Retry or Discard. */
   actions?: ReactNode;
-  /** Passed on to the session: whether its message box picks the run back up, when the page knows better than the session does (Plan, for a planner). */
-  resumable?: boolean;
-  /** What the message box starts when no agent shown here is running: a change to the spec. Only on the Spec step. */
-  change?: (text: string) => Promise<unknown>;
-}
+} & (
+    | { talk: Talk; lane?: never }
+    /** Home, where a spec being written has no conversation yet: the dock is its writer's session. */
+    | { talk?: never; lane: LaneView }
+  );
 
 /**
- * The session dock: one bar at the bottom edge of the window, the same on every page that has an agent to
- * show, and the only place a session is drawn or anything is said to the factory. `L` or a click on the bar opens
- * it to the height the person gave it, or the lower half of the window; `/` does so with the cursor in its message box. Open, the bar is the
- * session's heading, with what waits on the person right under it. A page renders it as the last child of the
+ * The session dock: one bar at the bottom edge of the window, and the only place a conversation or a session is
+ * drawn or anything is said to the factory. On a spec's page it shows the spec's conversation, the same on every
+ * step, until an agent is opened from one of its lines; Esc goes back. `L` or a click on the bar opens it to the
+ * height the person gave it, or the lower half of the window; `/` does so with the cursor in its message box. Open,
+ * the bar is the heading, with what waits on the person right under it. A page renders it as the last child of the
  * content column.
  */
-export function SessionDock({ lane, none, waiting, lanes, attempt, notice, actions, resumable, change }: Props) {
+export function SessionDock({ talk, lane, waiting, lanes, attempt, notice, actions }: Props) {
   const open = useDockOpen();
-  const now = useNow(lane !== undefined && isLive(lane));
+  const openedId = useDockAgent(talk?.spec.id);
+  const opened = talk && openedAgent(talk.spec, lanes, openedId);
+  /** The agent whose session is shown; none while the conversation is. */
+  const shown = talk ? opened : lane;
+  const now = useNow(shown !== undefined && isLive(shown));
   const input = useRef<HTMLInputElement>(null);
-  /** The cursor goes in the next message box there is: `/` opened the dock, or a change typed here brings a new agent. */
+  /** The cursor goes in the message box that `/` opened the dock for. */
   const toFocus = useRef(false);
   useKeys({
     l: () => setDockOpen(!open),
@@ -57,76 +62,82 @@ export function SessionDock({ lane, none, waiting, lanes, attempt, notice, actio
       toFocus.current = true;
       setDockOpen(true);
     },
+    ...(open && opened ? { Escape: () => openAgent(null) } : {}),
   });
   useEffect(() => {
     if (open && toFocus.current) input.current?.focus();
     toFocus.current = false;
-  }, [open, lane?.id]);
-  // The new agent's box replaces this one. Without the cursor, what the person types on would be read as keys.
-  const startChange =
-    change &&
-    ((text: string) => {
-      toFocus.current = document.activeElement === input.current;
-      return change(text).catch((failure: unknown) => {
-        toFocus.current = false;
-        throw failure;
-      });
-    });
+  }, [open]);
   // Open, the session binds I, X and T itself; closed, they still reach the agent the bar names.
-  useSessionKeys(open ? undefined : lane, attempt);
+  useSessionKeys(open ? undefined : shown, attempt);
 
-  const activity = lane ? activityOf(lane) : '';
-  const time = lane ? clock((lane.endedAt ?? now) - lane.startedAt) : '';
+  const activity = shown ? activityOf(shown) : talk ? latestWords(talk.lines) : '';
+  const time = shown ? clock((shown.endedAt ?? now) - shown.startedAt) : '';
   const count = countWords(waiting.length);
   return (
-    <DockFrame open={open}>
-      <button type="button" className={styles.bar} aria-expanded={open} onClick={() => setDockOpen(!open)} title={open ? 'Close the session' : 'Open the session'}>
+    <DockFrame open={open} label={shown || !talk ? 'Session' : 'Conversation'}>
+      <button type="button" className={styles.bar} aria-expanded={open} onClick={() => setDockOpen(!open)} title={open ? 'Close the dock' : 'Open the dock'}>
         {count && <span className={styles.count}>{count}</span>}
         <span className={styles.words}>
-          {lane ? (
-            <>
-              <span className={styles.who}>
-                {count && '· '}
-                {whoOf(lane)} · <span style={{ color: toneColor[toneOf[lane.state]] }}>{stateWord(lane)}</span>
+          <span className={styles.who}>
+            {count && '· '}
+            {shown ? (
+              <>
+                {whoOf(shown)} · <span style={{ color: toneColor[toneOf[shown.state]] }}>{stateWord(shown)}</span>
+              </>
+            ) : (
+              `Conversation · ${talk?.spec.id}`
+            )}
+          </span>
+          {open ? (
+            shown && (
+              <span className={styles.meta}>
+                {time} · {shown.toolCount} {shown.toolCount === 1 ? 'action' : 'actions'}
+                {shown.costUsd !== undefined ? ` · ${money(shown.costUsd)}` : ''}
               </span>
-              {open ? (
-                <span className={styles.meta}>
-                  {time} · {lane.toolCount} {lane.toolCount === 1 ? 'action' : 'actions'}
-                  {lane.costUsd !== undefined ? ` · ${money(lane.costUsd)}` : ''}
-                </span>
-              ) : (
-                <>
-                  <span className={styles.clock}>· {time}</span>
-                  <span className={styles.activity}>{activity && `· ${activity}`}</span>
-                </>
-              )}
-            </>
+            )
           ) : (
-            // Open, the sentence is in the body, under the cards.
-            <span className={styles.none}>
-              {count && '· '}
-              {open ? 'Session' : none}
-            </span>
+            <>
+              {shown && <span className={styles.clock}>· {time}</span>}
+              <span className={styles.activity}>{activity && `· ${activity}`}</span>
+            </>
           )}
         </span>
         <span className={styles.key}>L</span>
       </button>
       {open && <WaitingCards waiting={waiting} lanes={lanes} attempt={attempt} />}
       {open &&
-        (lane ? (
-          <Session key={lane.id} lane={lane} attempt={attempt} notice={notice} inputRef={input} change={startChange} actions={actions} resumable={resumable} />
+        (shown ? (
+          <Session
+            key={shown.id}
+            lane={shown}
+            attempt={attempt}
+            notice={notice}
+            inputRef={input}
+            resumable={talk && pickedUpIn(talk.spec, shown)}
+            actions={
+              <>
+                {talk && (
+                  <button type="button" onClick={() => openAgent(null)} title="Close this session and go back to the conversation">
+                    ← Conversation<span className={session.key}>Esc</span>
+                  </button>
+                )}
+                {actions}
+              </>
+            }
+          />
         ) : (
-          <NoSession none={none} attempt={attempt} notice={notice} inputRef={input} change={startChange} actions={actions} />
+          talk && <Conversation key={talk.spec.id} {...talk} lanes={lanes} attempt={attempt} notice={notice} inputRef={input} actions={actions} />
         ))}
     </DockFrame>
   );
 }
 
 /** The dock's box, its height and the edge that changes it. On its own, so that a drag renders this and not the transcript in it. */
-function DockFrame({ open, children }: { open: boolean; children: ReactNode }) {
+function DockFrame({ open, label, children }: { open: boolean; label: string; children: ReactNode }) {
   const { size } = usePanelSize('dock');
   return (
-    <aside className={styles.dock} data-open={open} style={open ? { height: size } : undefined} aria-label="Session">
+    <aside className={styles.dock} data-open={open} style={open ? { height: size } : undefined} aria-label={label}>
       {open && <PanelEdge panel="dock" />}
       {children}
     </aside>

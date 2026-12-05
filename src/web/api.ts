@@ -35,6 +35,8 @@ export const retryTask = (specId: string, taskId: string) => call<{ laneId: stri
 export const sendBack = (specId: string, scenarioId: string) =>
   call<{ laneId: string }>('POST', `/api/specs/${encodeURIComponent(specId)}/scenarios/${scenarioId}/rebuild`, {});
 export const writeSpec = (request: string, specId?: string) => call<{ laneId: string }>('POST', '/api/specs', { request, specId });
+/** What the person types in a spec's conversation: its parent reads it and replies there. */
+export const sayToSpec = (specId: string, text: string) => call<object>('POST', `/api/specs/${encodeURIComponent(specId)}/conversation`, { text });
 export const answerQuestion = (laneId: string, questionId: string, answer: string) => call<object>('POST', `/api/lanes/${laneId}/questions/${questionId}`, { answer });
 export const sayToLane = (laneId: string, text: string) => call<object>('POST', `/api/lanes/${laneId}/messages`, { text });
 export const interruptLane = (laneId: string) => call<object>('POST', `/api/lanes/${laneId}/interrupt`, {});

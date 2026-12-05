@@ -5,7 +5,7 @@ import { interruptLane, stopLane } from '../api.ts';
 import type { Attempt } from '../attempt.ts';
 import { whoOf } from '../dock.ts';
 import { useKeys } from '../hooks.ts';
-import { MessageBox } from './MessageBox.tsx';
+import { MessageBox, toAgent } from './MessageBox.tsx';
 import styles from './Session.module.css';
 
 interface Props {
@@ -16,8 +16,6 @@ interface Props {
   notice: string | null;
   /** The message box's input, for the dock to put the cursor in. */
   inputRef: RefObject<HTMLInputElement | null>;
-  /** What the message box starts while this run is over: a change to the spec. Only on the Spec step. */
-  change?: (text: string) => Promise<unknown>;
   /** Buttons that belong to the stage showing this session, such as Discard. */
   actions?: ReactNode;
   /** Whether the message box picks this run back up. The stage says so when it knows better than `canResume`, as Plan does for a planner. */
@@ -64,7 +62,8 @@ export function useSessionKeys(lane: LaneView | undefined, attempt: Attempt, onC
  * What it asks is answered on the dock's cards, above it. The same panel serves every stage, and shows
  * in one place: the dock (`SessionDock.tsx`), whose bar is its heading.
  */
-export function Session({ lane, attempt, notice, inputRef, change, actions, resumable }: Props) {
+export function Session({ lane, attempt, notice, inputRef, actions, resumable }: Props) {
+  const [draft, setDraft] = useState('');
   const scroller = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
   /** The transcript's size when it was last seen to change. */
@@ -117,7 +116,7 @@ export function Session({ lane, attempt, notice, inputRef, change, actions, resu
         </ol>
       </div>
 
-      <MessageBox lane={lane} resumable={resumable ?? canResume(lane)} change={change} attempt={attempt} notice={notice} inputRef={inputRef} />
+      <MessageBox to={toAgent(lane, resumable ?? canResume(lane))} draft={draft} onDraft={setDraft} attempt={attempt} notice={notice} inputRef={inputRef} />
 
       <div className={styles.foot}>
         <div className={styles.actions}>

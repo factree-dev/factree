@@ -67,12 +67,17 @@ Specs are local and ignored by git: never commit one. Searches may skip them, so
 - Every agent run is shown with `src/web/components/Session.tsx`, at every stage: the whole transcript, and
   every way to step in (answer, message, interrupt, stop, take over). It is shown only in
   `src/web/components/SessionDock.tsx`, the dock at the bottom of the window: a page renders the dock as the
-  last child of the content column and never a `Session` of its own. The dock binds `L` and `/`, and `I`, `X`, `T`
-  come from `useSessionKeys`; a page binds none of the five. A stage adds its own buttons through
+  last child of the content column and never a `Session` of its own. The dock binds `L`, `/` and `Esc`, and `I`, `X`, `T`
+  come from `useSessionKeys`; a page binds none of the six. A stage adds its own buttons through
   `actions`; it never builds its own log view. A new kind of thing an agent does becomes a runtime event, so
   it shows up there.
+- On a spec's page the dock shows the spec's one conversation (`components/Conversation.tsx`, drawn only by the
+  dock) on every step; an agent's session opens from its line (`dockAgent.ts`) and `Esc` goes back. The message
+  box under the conversation always goes to the parent; only "Change spec" (`C`, the conversation's, so no page
+  binds it) starts a spec writer.
 - Every input on a spec's page is in the dock: the cards for what waits (`src/web/waiting.ts` decides,
-  `components/WaitingCards.tsx` draws, once), the message box, the buttons. Above the dock a page has only Delete
+  `components/WaitingCards.tsx` draws, once), the message box, the buttons. A question the parent is considering
+  does not wait (`withoutConsidered`, applied once in `App.tsx`). Above the dock a page has only Delete
   and what moves around. `Y`, `N`, `P` and the hand-saved spec's `B` are bound by the cards, so only while the dock
   is open. An input goes through the `attempt` that `SpecShell` hands down; a page keeps no error line of its own.
   The dock opens by itself once per thing that waits (`dockSeen.ts`), never again for one the person closed it on.

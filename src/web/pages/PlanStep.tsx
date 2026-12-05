@@ -4,13 +4,12 @@ import type { LaneView } from '../../shared/lanes.ts';
 import { isApproved, type SpecView } from '../../shared/specs.ts';
 import { KeyHints, PLAN_HINTS } from '../components/KeyHints.tsx';
 import { SessionDock, type DockShared } from '../components/SessionDock.tsx';
-import { NO_SESSION } from '../dock.ts';
 import { planStanding } from '../standing.ts';
 import styles from './PlanStep.module.css';
 
 /**
  * Step 2. Plan: a planner reads the code and writes a short design and a split into tasks. Nobody approves it:
- * a ready plan builds by itself. The spec's latest planner is the agent in the session dock.
+ * a ready plan builds by itself. The planner's own session opens from its line in the dock's conversation.
  */
 export function PlanStep({ spec, lanes, dock }: { spec: SpecView; lanes: LaneView[]; dock: DockShared }) {
   const approved = isApproved(spec);
@@ -23,7 +22,7 @@ export function PlanStep({ spec, lanes, dock }: { spec: SpecView; lanes: LaneVie
   const [words] = planStanding(spec, lanes);
   const specHref = `#/spec/${encodeURIComponent(spec.id)}`;
   // No key here starts a planner: one starts when the spec is approved, and one that stopped short is resumed in its session, in the dock.
-  const resume = 'Resume the planner in its session, in the dock below: say what to do next, or leave the box empty to carry on where it stopped.';
+  const resume = 'Resume the planner in its session, opened from its line in the dock below: say what to do next, or leave the box empty to carry on where it stopped.';
 
   const follows = planning
     ? 'When the plan is ready and you have answered its questions, the build agents start by themselves. Nobody approves a plan.'
@@ -105,7 +104,7 @@ export function PlanStep({ spec, lanes, dock }: { spec: SpecView; lanes: LaneVie
           <KeyHints hints={PLAN_HINTS} />
         </div>
       </main>
-      <SessionDock {...dock} lane={planner} none={NO_SESSION.plan} resumable={resumable} />
+      <SessionDock {...dock} />
     </>
   );
 }

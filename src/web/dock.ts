@@ -1,6 +1,8 @@
-// The words the session dock and the pages around it share: who an agent is, how its state reads,
-// what the bar says when a step has no agent, and which agent a page docks. Pure: no I/O, no clock.
-import { isLive, type LaneView } from '../shared/lanes.ts';
+// The words the session dock and the pages around it share: who an agent is, how its state reads, what the bar
+// says of a conversation, and which agents a dock can show. Pure: no I/O, no clock.
+import { planCanResume } from '../shared/build.ts';
+import type { ConversationLine } from '../shared/conversation.ts';
+import { isLive, lanesOfSpec, type LaneView } from '../shared/lanes.ts';
 import type { SpecView } from '../shared/specs.ts';
 import { labelOf } from './tone.ts';
 
@@ -15,24 +17,25 @@ export const stateWord = (lane: LaneView): string => (lane.state === 'landed' ? 
 /** The latest activity, for the closed bar: what a live agent is doing, or why a failed one failed. */
 export const activityOf = (lane: LaneView): string => (isLive(lane) ? lane.log : lane.state === 'failed' ? (lane.error ?? '') : '');
 
-/** What the bar says on a step that has no agent. */
-export const NO_SESSION: Record<'spec' | 'plan' | 'build' | 'verify', string> = {
-  spec: 'No session: no agent has written or changed this spec from here.',
-  plan: 'No session: no planner has run for this spec yet.',
-  build: 'No session: no build agent has run for this spec yet.',
-  verify: 'No session: no verifier has run for this spec yet.',
+/** The conversation's latest line in one line, for the closed bar. */
+export const latestWords = (lines: ConversationLine[]): string => {
+  const last = lines.at(-1);
+  return last ? `${last.who}: ${last.text.replace(/\s+/g, ' ')}` : '';
 };
 
-/** What the bar says for a task of a build whose agent has not started. */
-export const noSessionForTask = (taskId: string): string => `No session: no agent has started for ${taskId} yet.`;
+/** The agent opened from the conversation, if it is still one of this spec's. Else the dock shows the conversation. */
+export const openedAgent = (spec: SpecView, lanes: LaneView[], laneId: string | null): LaneView | undefined =>
+  laneId === null ? undefined : lanesOfSpec(lanes, spec.id).find((lane) => lane.id === laneId);
 
-/** The Spec step's agent: the latest one that wrote or changed the spec. */
+/**
+ * Whether the message box of an opened session picks its run back up, where the spec knows better than the session:
+ * its latest planner. Undefined leaves it to the session.
+ */
+export const pickedUpIn = (spec: SpecView, lane: LaneView): boolean | undefined => (lane.id === spec.planLaneId ? planCanResume(spec) : undefined);
+
+/** The latest agent that wrote or changed the spec. */
 export const specWriterOf = (spec: SpecView, lanes: LaneView[]): LaneView | undefined =>
   lanes.findLast((lane) => lane.role === 'spec' && (lane.specId === spec.id || lane.draftedSpecId === spec.id));
-
-/** The Verify step's agent: the one naming the pull request's branch while it runs, else the latest verifier. */
-export const verifyAgentOf = (spec: SpecView, lanes: LaneView[]): LaneView | undefined =>
-  lanes.findLast((lane) => lane.role === 'name' && lane.specId === spec.id && isLive(lane)) ?? lanes.find((lane) => lane.id === spec.verifyLaneId);
 
 /** Home's agents, in the order they started: specs being written that have no file yet, and the last attempt if it failed. */
 export const homeWriters = (lanes: LaneView[]): LaneView[] => {

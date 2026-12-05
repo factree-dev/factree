@@ -38,15 +38,14 @@ the pull request is yours.
   `\` (or the arrow on the sidebar) collapses it to a rail of dots.
 - **Home** (`0` or `N`): the box that starts a new spec from a sentence, and anything being written.
 - **A spec** (`1` Spec, `2` Plan, `3` Build, `4` Verify): the same strip sits on top of all four steps, and
-  everything you say to the factory goes through the session dock at the bottom, whichever step you are on.
+  everything you say to the factory goes through the dock at the bottom, whichever step you are on.
   `D` on any step deletes the spec: a dialog names what goes (its folder, which is not in git and cannot be brought
   back, every agent run, running ones stopped, and their worktrees and branches, unmerged work included) and nothing is removed until
   you press Enter. Code already merged into your branch stays, and nothing is committed for you.
   A spec saved by hand waits for one key, `B`, on a card in the dock; nothing else starts a planner or a build.
-  Spec: tabs `S` story, `C` scope, `Q` open questions, `F` flow, `R` raw.
-  Plan: `X` stop the planner. A planner that stopped short is resumed from its session's message box.
-  Build, one row per task: `J/K` tasks · `R` retry the selected task · `X` stop its agent · `T` take over ·
-  `Z` discard the build.
+  Spec: tabs `S` story, `O` scope, `Q` open questions, `F` flow, `R` raw.
+  Plan: a planner that stopped short is resumed from its session's message box; `X` there stops a running one.
+  Build, one row per task: `J/K` tasks · `R` retry the selected task · `Z` discard the build.
   Verify: `J/K` scenarios · `B` send back · `V` verify again (both are buttons of the dock).
 
 ## Pull requests
@@ -98,13 +97,27 @@ workspace, with `.factree/` in that folder. Started inside one of the repos, it 
 - **On the pages,** the top bar names the folder and its number of repos, each task shows its repo, and pull requests
   read "backend #12".
 
-## Sessions
+## The dock: one conversation per spec, and every session
 
-Every agent run is shown the same way and in the same place: the session dock, a one-line bar at the bottom of
-the window on every step of a spec's page, and on the home page while a spec is being written. The bar names the
-agent of the step you are looking at, its state and what it is doing; `L` or a click opens it to the lower half
-of the window, and it stays open or closed as you left it, except that it opens by itself once for each new
-thing that waits on you. `I`, `X` and `T` reach that agent either way.
+Everything said to the factory goes through one place: the dock, a one-line bar at the bottom of the window on
+every step of a spec's page, and on the home page while a spec is being written. `L` or a click opens it to the
+lower half of the window, and it stays open or closed as you left it, except that it opens by itself once for each
+new thing that waits on you.
+
+On a spec's page it shows that spec's **conversation**, the same on all four steps: what you said, what its parent
+agent replied, and a line for what happened under it (an agent started or finished, a question or permission it
+asked, a stage handed on), each with its time and who it is about (`spec`, `plan`, `T3`, `verify`, `name`). The
+closed bar names the spec and shows the latest line.
+
+- **Say something:** the message box (`/` opens the dock with the cursor in it) always goes to the parent.
+- **Change the spec:** type what should change and press "Change spec" (`C`; `Esc` leaves the box first). A new
+  spec writer starts with those words. While one is at work the button is off.
+- **Open one agent:** "open ▸" on its line shows its whole session in the dock. "← Conversation" or `Esc` goes
+  back, to the place you left.
+- **A question** is a line in the conversation and a card above it; answer on either. While the parent is looking
+  at a question there is no card and nothing counts it as waiting on you.
+
+On the home page, where a spec being written has no conversation yet, the dock is that spec writer's session.
 
 - **What waits on you:** on a spec's page, a card for every question, permission request and held collision of
   that spec's agents, and for a spec saved by hand or not ready, sits at the top of the open dock on every step
@@ -116,26 +129,26 @@ Drag the open dock's top edge, or the expanded sidebar's right edge, to resize i
 arrow keys move the focused one, `Enter` or a double click puts it back to its default size. The browser
 remembers both sizes.
 
+In an agent's session:
+
 - **See everything:** what the agent says, its reasoning when the model shares it, and every action with what
   it was asked to do and what came back (click an action to open it). While it is generating, a live line says
   how much it has produced.
-- **Step in:** type a message (`/` opens the dock with the cursor in its message box), which it reads while it
-  works; `I` interrupts what it is doing and waits for your next message; `X` stops it; `T` copies the command to
-  take it over in a terminal.
-- **Change the spec:** on the Spec step, with no spec writer running, the message box starts one: say what should
-  change and press "Change".
+- **Step in:** type a message, which it reads while it works; `I` interrupts what it is doing and waits for your
+  next message; `X` stops it; `T` copies the command to take it over in a terminal. With the dock closed, the
+  three still reach the agent the bar names.
 - **When an input fails,** a red line above the message box says so, and what you typed stays.
 - **Resume:** a build that stopped short (the server restarted, you stopped it, it failed) keeps its work.
-  `R` on Build, or the Resume button in its session, carries on in the same session and worktree; type a
-  message first to tell it what to do next. Stopping the server stops running agents; resume them after.
+  `R` on Build, or the Resume button, carries on in the same session and worktree; to tell it what to do next,
+  type that in its session's message box first. Stopping the server stops running agents; resume them after.
 
 ## Details
 
 - **Specs** are files in `.factree/specs/`, on this machine only: Factree adds `.factree/` to
   `.git/info/exclude`, so they never show in `git status` or reach a commit, and a `specs/` folder of your repo's
   own is left alone. They are in the Factree format: OpenSpec requirement and scenario blocks with permanent
-  ids (`R2.S1`), plus scope, decisions, open questions and an optional flow. Edit them from the page (the dock's
-  message box on the Spec step), with `/factree:spec` in Claude Code, or by hand; the page follows the file.
+  ids (`R2.S1`), plus scope, decisions, open questions and an optional flow. Edit them from the page ("Change
+  spec" in the dock), with `/factree:spec` in Claude Code, or by hand; the page follows the file.
   Plain OpenSpec files read too.
 - **Nothing waits for you unless something is open.** A spec an agent wrote or changed with no validation
   error and no requirement blocked by an open question is approved by the flow when the agent finishes, and its

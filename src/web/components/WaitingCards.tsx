@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { lanesOfSpec, type LaneView } from '../../shared/lanes.ts';
 import { answerAsk, answerQuestion, buildSpec, pairLanes } from '../api.ts';
 import type { Attempt } from '../attempt.ts';
@@ -7,6 +7,7 @@ import { useKeys } from '../hooks.ts';
 import type { Waiting } from '../waiting.ts';
 import card from './Card.module.css';
 import { NeedsYou } from './NeedsYou.tsx';
+import { QuestionAnswer } from './QuestionAnswer.tsx';
 import { Radar } from './Radar.tsx';
 import { SpecHold } from './SpecHold.tsx';
 import styles from './WaitingCards.module.css';
@@ -96,45 +97,13 @@ function inView(list: HTMLElement, row: Element): boolean {
 }
 
 function Question({ item, onAnswer }: { item: Extract<Waiting, { kind: 'question' }>; onAnswer: (answer: string) => void }) {
-  const [own, setOwn] = useState('');
-  const { text, recommended, options = [] } = item.question;
   return (
     <div className={card.attention} role="alert">
       <div className={card.heading}>{whoOf(item.lane)} asks</div>
       <p className={card.text} data-words>
-        {text}
+        {item.question.text}
       </p>
-      <div className={card.actions}>
-        {recommended && (
-          <button type="button" className={card.primary} onClick={() => onAnswer(recommended)}>
-            {recommended}
-            <span className={card.key}>recommended</span>
-          </button>
-        )}
-        {options.map((option) => (
-          <button key={option} type="button" className={card.quiet} onClick={() => onAnswer(option)}>
-            {option}
-          </button>
-        ))}
-      </div>
-      <form
-        className={styles.own}
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (own.trim()) onAnswer(own);
-        }}
-      >
-        <input
-          value={own}
-          onChange={(event) => setOwn(event.target.value)}
-          onKeyDown={(event) => event.key === 'Escape' && event.currentTarget.blur()}
-          placeholder="Or answer in your own words"
-          aria-label="Your own answer"
-        />
-        <button type="submit" className={card.quiet} disabled={own.trim() === ''}>
-          Answer
-        </button>
-      </form>
+      <QuestionAnswer question={item.question} onAnswer={onAnswer} />
     </div>
   );
 }

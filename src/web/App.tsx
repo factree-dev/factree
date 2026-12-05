@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { isLive, lanesOfSpec } from '../shared/lanes.ts';
 import { DeleteSpec } from './components/DeleteSpec.tsx';
 import { Header } from './components/Header.tsx';
@@ -10,6 +10,7 @@ import { SpecShell } from './pages/SpecShell.tsx';
 import { SpecsPage } from './pages/SpecsPage.tsx';
 import { stepOf } from './standing.ts';
 import { money } from './tone.ts';
+import { withoutConsidered } from './waiting.ts';
 
 /**
  * The shell: one event stream, the header, and one of two places.
@@ -17,11 +18,12 @@ import { money } from './tone.ts';
  *   #/spec/<id>[/plan|/build|/verify]   one spec, at one of its four steps (or /scope, /questions, /flow, /raw: a tab of Spec)
  */
 export function App() {
-  const { line, specs, connection } = useFactory();
+  const { line, specs, conversations, connection } = useFactory();
   const meta = useMeta();
   const [place, specId, part] = useRoute();
 
-  const { lanes } = line;
+  // A question its spec's parent is looking at does not wait on the person: no card, no count, nothing amber.
+  const lanes = useMemo(() => withoutConsidered(line.lanes, conversations.considering), [line.lanes, conversations.considering]);
   const live = lanes.filter(isLive).length;
   const waiting = lanes.filter((lane) => lane.state === 'needs-you');
   // Where the first thing waiting on a person can be answered: its spec's page, at the step it belongs to.
@@ -31,7 +33,7 @@ export function App() {
   const followWaiting = () => {
     if (first?.specId) setDockOpen(true);
   };
-  const spend = lanes.reduce((sum, lane) => sum + (lane.costUsd ?? 0), 0);
+  const spend = lanes.reduce((sum, lane) => sum + (lane.costUsd ?? 0), conversations.spendUsd);
 
   const onSpec = place === 'spec' && specId !== undefined;
   const [collapsed, setCollapsed] = useState(readCollapsed);
@@ -106,7 +108,7 @@ export function App() {
       <div className={styles.content}>
         <Header repo={meta?.repo ?? '…'} repos={meta?.repos?.length} connection={connection} waiting={waiting.length} waitingHref={waitingHref} onFollowWaiting={followWaiting} spend={money(spend)} />
         {place === 'spec' ? (
-          <SpecShell specs={specs.specs} lanes={lanes} specId={specId} part={part} connection={connection} onDelete={() => open !== undefined && setDeleting(open)} />
+          <SpecShell specs={specs.specs} lanes={lanes} conversations={conversations} specId={specId} part={part} connection={connection} onDelete={() => open !== undefined && setDeleting(open)} />
         ) : (
           <SpecsPage repo={meta?.repo ?? ''} specs={specs.specs} lanes={lanes} connection={connection} said={said} />
         )}

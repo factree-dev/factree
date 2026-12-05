@@ -75,15 +75,11 @@
   font-variant-numeric: tabular-nums;
 }
 /* The first to give way in a narrow window. */
-.activity,
-.none {
+.activity {
   flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.none {
-  color: var(--soft);
 }
 .meta {
   margin-left: auto;

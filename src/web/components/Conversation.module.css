@@ -1,0 +1,83 @@
+/* One line of a spec's conversation: when, who, and what. The box around the lines is the session's. */
+.line {
+  display: grid;
+  grid-template-columns: 5ch 7ch minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: baseline;
+}
+.time,
+.who {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+.time {
+  font-variant-numeric: tabular-nums;
+}
+.who {
+  overflow-wrap: anywhere;
+}
+.line[data-kind='you'] .who {
+  color: var(--lime);
+}
+.line[data-kind='parent'] .who,
+.line[data-kind='relay'] .who,
+.line[data-kind='answer'] .who {
+  color: var(--text);
+}
+.body {
+  min-width: 0;
+  font-size: 13px;
+}
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--soft);
+}
+.line[data-kind='you'] .text,
+.line[data-kind='parent'] .text {
+  color: var(--text);
+}
+.line[data-kind='stage'] .text {
+  color: var(--lime);
+}
+/* Amber only while it still waits on the person. */
+.line[data-open='true'] .who,
+.line[data-open='true'] .text {
+  color: var(--amber);
+}
+.open {
+  margin-left: 10px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.open:hover {
+  border-color: var(--muted);
+  color: var(--text);
+}
+.note {
+  margin-left: 10px;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--muted);
+}
+/* The card above the conversation is the big way to answer; on the line the same controls are small. */
+.body .answers button,
+.body .answers input {
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.body .answers div,
+.body .answers form {
+  margin-top: 6px;
+}
+.empty {
+  color: var(--muted);
+}

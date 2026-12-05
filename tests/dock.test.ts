@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { EventBody, FactoryEvent } from '../src/shared/events.ts';
+import { planCanResume } from '../src/shared/build.ts';
 import { projectLine, type LaneView } from '../src/shared/lanes.ts';
 import type { SpecView } from '../src/shared/specs.ts';
-import { activityOf, homeWriters, NO_SESSION, noSessionForTask, specWriterOf, stateWord, verifyAgentOf, whoOf } from '../src/web/dock.ts';
+import { activityOf, homeWriters, latestWords, openedAgent, pickedUpIn, specWriterOf, stateWord, whoOf } from '../src/web/dock.ts';
 import { stepOf } from '../src/web/standing.ts';
 
 type Role = LaneView['role'];
@@ -45,15 +46,7 @@ test('the latest activity: what a live agent does, why a failed one failed, else
   assert.equal(activityOf(only([['a', created('plan')], ['a', finished('landed')]])), '');
 });
 
-test('a step with no agent says why [R3.S6]', () => {
-  assert.equal(NO_SESSION.spec, 'No session: no agent has written or changed this spec from here.');
-  assert.equal(NO_SESSION.plan, 'No session: no planner has run for this spec yet.');
-  assert.equal(NO_SESSION.build, 'No session: no build agent has run for this spec yet.');
-  assert.equal(NO_SESSION.verify, 'No session: no verifier has run for this spec yet.');
-  assert.equal(noSessionForTask('T2'), 'No session: no agent has started for T2 yet.');
-});
-
-test('the Spec step docks the latest agent that wrote or changed the spec', () => {
+test('the latest agent that wrote or changed the spec', () => {
   const spec = { id: 'alpha' } as SpecView;
   const lanes = lanesOf([
     ['w1', created('spec')],
@@ -67,21 +60,32 @@ test('the Spec step docks the latest agent that wrote or changed the spec', () =
   assert.equal(specWriterOf({ id: 'gamma' } as SpecView, lanes), undefined);
 });
 
-test('the Verify step docks the branch namer while it runs, else the latest verifier', () => {
-  const spec = { id: 'alpha', verifyLaneId: 'v2' } as SpecView;
-  const story: [string, EventBody][] = [
-    ['v1', created('verify', { specId: 'alpha' })],
-    ['v2', created('verify', { specId: 'alpha' })],
-    ['v2', finished('landed')],
-    ['other', created('name', { specId: 'beta' })],
-  ];
-  assert.equal(verifyAgentOf(spec, lanesOf(story))?.id, 'v2');
-  story.push(['n1', created('name', { specId: 'alpha' })]);
-  assert.equal(verifyAgentOf(spec, lanesOf(story))?.id, 'n1');
-  story.push(['n1', finished('landed')]);
-  assert.equal(verifyAgentOf(spec, lanesOf(story))?.id, 'v2');
-  assert.equal(verifyAgentOf({ id: 'gamma' } as SpecView, lanesOf(story)), undefined);
-  assert.equal(stepOf({ role: 'name' }), '/verify');
+test('the dock shows the conversation unless an agent of this spec is opened [spec-conversation#R1.S1, R7.S1]', () => {
+  const spec = { id: 'alpha' } as SpecView;
+  const lanes = lanesOf([
+    ['w1', created('spec')],
+    ['w1', { type: 'spec.drafted', data: { specId: 'alpha' } }],
+    ['t3', created('build', { specId: 'alpha', taskId: 'T3' })],
+    ['other', created('build', { specId: 'beta', taskId: 'T3' })],
+  ]);
+  assert.equal(openedAgent(spec, lanes, null), undefined);
+  assert.equal(openedAgent(spec, lanes, 't3')?.id, 't3');
+  assert.equal(openedAgent(spec, lanes, 'w1')?.id, 'w1');
+  assert.equal(openedAgent(spec, lanes, 'other'), undefined);
+  assert.equal(openedAgent(spec, lanes, 'gone'), undefined);
+});
+
+test("an opened session's box picks up only what the spec says it may: its latest planner", () => {
+  const lanes = lanesOf([['p1', created('plan', { specId: 'alpha' })], ['t1', created('build', { specId: 'alpha', taskId: 'T1' })]]);
+  const spec = { id: 'alpha', planLaneId: 'p1' } as SpecView;
+  assert.equal(pickedUpIn(spec, lanes[1]!), undefined);
+  assert.equal(pickedUpIn(spec, lanes[0]!), planCanResume(spec));
+});
+
+test("the closed bar says the conversation's latest line [spec-conversation#R1.S1]", () => {
+  assert.equal(latestWords([]), '');
+  const said = (who: string, text: string) => ({ seq: 1, ts: 0, kind: 'parent' as const, who, text });
+  assert.equal(latestWords([said('you', 'hello'), said('parent', 'T1 finished.\nT2 is running.')]), 'parent: T1 finished. T2 is running.');
 });
 
 test('Home docks the specs being written, in the order started, and the last attempt if it failed [R8.S9]', () => {
@@ -117,4 +121,8 @@ test('open or closed: closed at first, kept in the browser, and storage that ref
   assert.equal(kept.get('factree.dock.open'), '0');
   refuse = true;
   assert.doesNotThrow(() => setDockOpen(true));
+});
+
+test('the branch namer is answered at Verify', () => {
+  assert.equal(stepOf({ role: 'name' }), '/verify');
 });

@@ -94,7 +94,7 @@ The sidebar shows where every spec stands. Amber needs you. Each question comes 
 
 ### Watch any session, step in any time
 
-`L` opens the session dock: everything the agent did, your answers, and a box to message it. `I` interrupts, `X` stops, `T` takes it over in your terminal.
+`L` opens the dock: the spec's one conversation, the same on every step. Open any agent from its line to see everything it did and message it. `I` interrupts, `X` stops, `T` takes it over in your terminal.
 
 <img src="docs/session.png" alt="The planner's session in the dock: its actions, the question it asked and the answer, with Interrupt, Stop and Take over" width="900">
 
@@ -239,14 +239,17 @@ plugins/factree/   the Claude Code plugin: skills/spec, skills/plan, skills/spec
 src/web/        React UI (CSS Modules, tokens in theme.css): App.tsx is the shell, pages/ the stations,
                 standing.ts where a spec stands at each station (the words and links that connect them),
                 deletion.ts what deleting a spec takes with it (the confirmation's lines),
-                components/SessionDock.tsx the session dock, the only place Session.tsx is drawn,
-                dock.ts the dock's words (who, state, "No session: …") and which agent a page docks,
+                components/SessionDock.tsx the dock, the only place Conversation.tsx and Session.tsx are drawn,
+                components/Conversation.tsx a spec's one conversation, its message box and "Change spec",
+                dock.ts the dock's words (who, state, the latest line) and which agents it can show,
+                dockAgent.ts which agent's session is opened in place of the conversation,
                 dockOpen.ts whether the dock is open (the person's setting, kept in the browser),
                 waiting.ts what waits on the person, in order, and the words that count it,
                 dockSeen.ts opens the dock once per thing that waits (which were seen, kept in the browser),
                 attempt.ts carries out an input and keeps the one line that says it failed,
                 in components/: WaitingCards.tsx the dock's cards and their keys, MessageBox.tsx its message box,
-                Notice.tsx the red line, NoSession.tsx the dock's body on a step with no agent,
+                QuestionAnswer.tsx the ways to answer a question (on a card and on its line),
+                Notice.tsx the red line,
                 panelLimits.ts how small and large the sidebar and the dock may be in a given window,
                 panelSize.ts the sizes the person gave them (kept in the browser),
                 components/PanelEdge.tsx the edge that resizes either of them,

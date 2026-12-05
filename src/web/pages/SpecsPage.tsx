@@ -105,7 +105,7 @@ export function SpecsPage({ repo, specs, lanes, connection, said }: Props) {
           </div>
         )}
       </main>
-      {selected && <SessionDock waiting={waitingOf([selected])} lanes={lanes} attempt={attempt} notice={notice} lane={selected} none="" />}
+      {selected && <SessionDock waiting={waitingOf([selected])} lanes={lanes} attempt={attempt} notice={notice} lane={selected} />}
     </>
   );
 }
