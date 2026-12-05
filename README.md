@@ -201,7 +201,8 @@ src/server/
                 readable.ts (other folders a session may read unasked: the repos beside its own)
   lanes/        service.ts (lifecycle: worktree → session → events → outcome), slots.ts (lane cap),
                 folders.ts (a lane's folder, with a worktree per repo: laid out, committed, measured, removed),
-                confinement.ts (what a lane's shell commands and edits may change),
+                confinement.ts (what a lane's shell commands and edits may change, and whether this machine
+                can sandbox them), instructions.ts (the standing instructions a session is started with),
                 collisions.ts + radar.ts (who holds which file, who waits), landing.ts (discard),
                 tasks.ts (a build of a plan: starts task lanes in order, combines what lands into one build)
   specs/        parse.ts (spec reader), validate.ts (errors, warnings, vague words), watcher.ts (files -> log),
@@ -209,7 +210,8 @@ src/server/
                 plan.ts (plan reader and readiness check), planner.ts (the planner lane, its questions, resuming it),
                 task-brief.ts (what one task's agent is told), builds.ts (plan or build, retry, resume, send back),
                 deleter.ts (delete a spec: forget it, stop its agents, remove its folder, worktrees and branches)
-  verify/       verifier.ts (fresh-context verify lanes), prompt.ts (what the verifier is told)
+  verify/       verifier.ts (fresh-context verify lanes), prompt.ts (what the verifier is told),
+                report-tool.ts (the tool it reports each scenario through)
   ship/         pull-requests.ts (which repos a proved build changed, checked first, then opened in merge order),
                 repo-pull-request.ts (one repo's checks, push and pull request), pr-body.ts (what it says),
                 namer.ts (the agent that reads the written rules and picks the type), branch-name.ts (decides the name),

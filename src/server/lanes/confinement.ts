@@ -1,13 +1,30 @@
 // Where a lane's shell commands may write. The file tools are held by `beforeEdit`; this is what the
 // operating system's sandbox is told, so a command cannot go where an edit could not.
 
+import { execFile } from 'node:child_process';
 import { lstat, readdir, readlink, realpath } from 'node:fs/promises';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import type { Tree } from '../../shared/work.ts';
 import { git } from '../git/repo.ts';
 
 /** How many levels down, from the top of the checkout, entries that do not exist yet are protected too. */
 const GUARDED_LEVELS = 2;
+
+/** Whether this machine can confine shell commands: built in on macOS, bubblewrap on Linux, nothing elsewhere. */
+let sandbox: Promise<boolean> | undefined;
+export function sandboxAvailable(): Promise<boolean> {
+  sandbox ??=
+    process.platform === 'darwin'
+      ? Promise.resolve(true)
+      : process.platform === 'linux'
+        ? promisify(execFile)('which', ['bwrap']).then(
+            () => true,
+            () => false,
+          )
+        : Promise.resolve(false);
+  return sandbox;
+}
 
 /**
  * A worktree lane writes in its worktree (always), plus the repo's git directory so it can commit. A lane
