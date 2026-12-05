@@ -1,6 +1,7 @@
 // HTTP surface: a small JSON API, the SSE stream, and the static UI.
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { Parent } from '../conversation/parent.ts';
 import type { EventLog } from '../eventlog/store.ts';
 import type { Landing } from '../lanes/landing.ts';
 import { LaneError, type LaneService } from '../lanes/service.ts';
@@ -29,6 +30,7 @@ export interface HttpOptions {
   landing: Landing;
   builds: SpecBuilds;
   flow: Flow;
+  parent: Parent;
   deleter: SpecDeleter;
   /** Who approves when the page does not say: the repo's git user. */
   approver: string;
@@ -100,6 +102,13 @@ async function handle(options: HttpOptions, request: IncomingMessage, response: 
   if (remove) {
     await options.deleter.delete(remove[1]!);
     return json(response, 200, {});
+  }
+  const conversation = /^POST \/api\/specs\/([\w.-]+)\/conversation$/.exec(route);
+  if (conversation) {
+    const body = await readJson(request);
+    if (typeof body.text !== 'string') throw new HttpError(400, 'Expected { text }.');
+    await options.parent.say(conversation[1]!, body.text);
+    return json(response, 202, {});
   }
   const build = /^POST \/api\/specs\/([\w.-]+)\/build$/.exec(route);
   if (build) return json(response, 201, await options.builds.build(build[1]!));

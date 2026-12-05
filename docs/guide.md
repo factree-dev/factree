@@ -110,6 +110,11 @@ asked, a stage handed on), each with its time and who it is about (`spec`, `plan
 closed bar names the spec and shows the latest line.
 
 - **Say something:** the message box (`/` opens the dock with the cursor in it) always goes to the parent.
+- **What the parent does:** it replies; passes a message to a running agent ("tell T3 to …"), and the conversation
+  says it was delivered, or why not; answers an agent's question when the spec or your own words already settle it,
+  naming which; and stops one agent or all of them when you ask. It cannot start, resume or approve anything,
+  change the spec, push or merge, and it tells the verifier nothing. It calls a model only when you write or an
+  agent asks, so a quiet build costs nothing extra; the top bar counts what it spends.
 - **Change the spec:** type what should change and press "Change spec" (`C`; `Esc` leaves the box first). A new
   spec writer starts with those words. While one is at work the button is off.
 - **Open one agent:** "open ▸" on its line shows its whole session in the dock. "← Conversation" or `Esc` goes

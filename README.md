@@ -180,7 +180,9 @@ files its task touches; a task whose name contains `[fail]` fails until retried,
 `[clash]` do not combine. The scripted branch namer reads lines like "Name branches `feature/<description>`"; set
 `FACTREE_FAKE_NAMING` to its report as JSON (`{"type":"fix","claude_rule":"work/{id}"}`), or to `fail`, to script it.
 `FACTREE_FAKE_STEP_MS` sets the pause between steps. A scripted agent reports the model it was given, or `fake-model`
-when it was given none.
+when it was given none. As a spec's parent it relays `tell <agent> to …`, stops on `stop <agent>` or `stop all`,
+says it does not merge, answers `where are we?` from the agents' states, and answers a question from an earlier
+message `no <word>…` whose word the question holds.
 
 A verifier trial measures the verifier: it runs the real one on builds with a bug planted on purpose, and on
 unchanged ones as a control, and reports how many bugs it caught and how many clean builds it wrongly failed.
@@ -214,6 +216,8 @@ src/server/
                 session-env.ts (which credential a lane bills), off-limits.ts (paths a session may not read),
                 session-temp.ts (the agents' temp folder, readable unasked),
                 readable.ts (other folders a session may read unasked: the repos beside its own)
+  conversation/ the parent of a spec's conversation, which is no lane: parent.ts (when it is called, one call at a
+                time per spec), brief.ts (what each call is told), tools.ts (relay, answer, stop, and what it refuses)
   lanes/        service.ts (lifecycle: worktree → session → events → outcome), slots.ts (lane cap),
                 inbox.ts (messages to a running session, and whether it took one relayed to it),
                 folders.ts (a lane's folder, with a worktree per repo: laid out, committed, measured, removed),

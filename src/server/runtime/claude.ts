@@ -181,7 +181,10 @@ export class ClaudeRuntime implements Runtime {
       abortController,
       permissionMode: this.permissionMode,
       allowDangerouslySkipPermissions: this.permissionMode === 'bypassPermissions',
-      allowedTools: [...ALWAYS_ALLOWED, ...lent.map((entry) => `mcp__${TOOL_SERVER}__${entry.name}`)],
+      // With the lent tools alone, no built-in tool exists and no server of the person's is connected.
+      tools: request.toolsOnly ? [] : undefined,
+      strictMcpConfig: request.toolsOnly,
+      allowedTools: [...(request.toolsOnly ? [] : ALWAYS_ALLOWED), ...lent.map((entry) => `mcp__${TOOL_SERVER}__${entry.name}`)],
       // The operating system's sandbox holds shell commands to the session's own directory, so they need no
       // asking. Local ports stay open: builds and verifiers start the software they are working on.
       sandbox: request.shell

@@ -2,7 +2,9 @@
 // (`FACTREE_RUNTIME=fake`). It really writes a file so the diff is real too, and every
 // fake lane writes the same file, so two of them at once show the collision radar.
 //
-// It plays every role. As a planner it writes one task per requirement, or copies the plan in the
+// It plays every role. As a spec's parent it relays "tell <agent> to …", stops on "stop <agent>" or "stop all", says
+// it does not merge, tells where the agents stand, and answers a question from a message "no <word>…" of the person's
+// whose word the question holds. As a planner it writes one task per requirement, or copies the plan in the
 // folder named by FACTREE_FAKE_PLAN (design.md, tasks.md; questions.md with one `question | recommended`
 // per line to ask first; a file called `fail` to fail). As a task's build agent it writes the files
 // its task touches; a task named "[fail]" fails until it is retried, and one named "[clash]" also
@@ -57,6 +59,15 @@ export class FakeRuntime implements Runtime {
       void (async () => {
         for await (const text of messages) emit({ type: 'agent.said', data: { text: `Noted: ${text}` } });
       })();
+    }
+
+    // Lent a relay, it plays a spec's parent.
+    if (request.tools?.some((lent) => lent.name === 'relay_message')) {
+      await pause();
+      if (signal.aborted) return { ok: false };
+      const reply = await asParent(request);
+      if (reply) emit({ type: 'agent.said', data: { text: reply } });
+      return { ok: true, costUsd: 0, turns: 1 };
     }
 
     // Lent a plan check, it plays the planner.
@@ -228,6 +239,37 @@ export class FakeRuntime implements Runtime {
     emit({ type: 'plan.updated', data: { done: 3, total: 3 } });
     return { ok: true, costUsd: 0, turns: 3 };
   }
+}
+
+/** What a parent would do with its brief, as far as a few regular expressions can tell. Returns its reply, if any. */
+async function asParent({ prompt, tools }: SessionRequest): Promise<string> {
+  const use = (name: string, input: Record<string, string>) => tools!.find((lent) => lent.name === name)!.handle(input);
+  const nowAt = prompt.lastIndexOf('\n## Now\n');
+  const now = prompt.slice(nowAt);
+
+  const question = /^\n## Now\n.+ asks \(questionId ([^)]+)\):\n(.*)$/m.exec(now);
+  if (question) {
+    for (const [, seq, word] of prompt.slice(0, nowAt).matchAll(/^\[[^\]]+\] you \(message:(\d+)\): no ([a-z]{3,})\b/gim)) {
+      if (question[2]!.toLowerCase().includes(word!.toLowerCase().replace(/(es|s)$/, ''))) {
+        await use('answer_question', { questionId: question[1]!, answer: 'no', from: `message:${seq}` });
+        break;
+      }
+    }
+    return '';
+  }
+
+  const said = now.replace(/^\n## Now\nThe person said \(message:\d+\):\n/, '').trim();
+  const tell = /^tell (?:the )?(spec writer|\S+?),? (?:that |to )?([\s\S]+)$/i.exec(said);
+  if (tell) return use('relay_message', { to: tell[1]!, text: tell[2]! });
+  const stop = /^stop (.+?)[.!]?$/i.exec(said);
+  if (stop) return use('stop_agents', { who: stop[1]! });
+  if (/\bmerge\b/i.test(said)) return 'Factree does not merge. The pull request is yours to merge.';
+  if (/where are we|status/i.test(said)) {
+    const agents = prompt.slice(prompt.lastIndexOf('\n## Agents under this spec\n'), nowAt);
+    const standing = [...agents.matchAll(/^- (\S+) · ([^·\n]+)/gm)].map(([, name, state]) => `${name} ${state!.trim()}`);
+    return standing.length > 0 ? `So far: ${standing.join(', ')}.` : 'No agent has started yet.';
+  }
+  return `Noted: ${said}`;
 }
 
 /** What a branch namer would report, as far as a few regular expressions can tell. */
